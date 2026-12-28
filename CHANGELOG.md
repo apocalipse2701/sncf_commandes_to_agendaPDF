@@ -7,6 +7,18 @@ Numéro de version : **MAJEUR.MINEUR.CORRECTIF**
 
 Chaque version existe pour le téléphone (`PlanningCommandes.apk` manuelle, `PlanningCommandes-mail.apk`, et depuis 2.9.0 `PlanningCommandes-lecture.apk` pour un proche) et pour Windows (`PlanningPDF.exe` manuelle, `PlanningPDF-mail.exe`). Le « numéro de fabrication » (N) est celui de GitHub ; chaque fabrication est gardée sur la page Releases (« Version X.Y.Z (fabrication N) »).
 
+## 2.16.0 — 28 décembre 2026
+
+**Nouvelle section Impôts : jours travaillés de l'année (PC et Android)**
+- Téléphone : Réglages › **Impôts**. PC : menu **Impôts › Jours travaillés…**
+- Un jour compte s'il a un service avec prise et fin de service (PS / FS), hors codes de repos et hors grève, une seule fois par jour. Une nuit compte le jour de sa prise de service.
+- Affiche le total de l'année avec le détail grève, dimanches, fériés et nuits, un tableau par mois (travaillés, grève, repos, jours sans commande) et la liste des codes de l'année.
+- Chaque code peut être compté ou non (case à cocher), avec **Par défaut** pour revenir à la règle automatique.
+- Les jours sans commande sont signalés, pour compléter les bulletins manquants.
+- **Copier le résumé** et **Exporter les jours (CSV)** : une ligne par jour, compté ou non.
+- Jusqu'en mai, l'année proposée est l'année écoulée (à déclarer). Même calcul sur le PC et le téléphone.
+- Première étape vers le calcul des frais réels.
+
 ## 2.15.6 — 9 novembre 2026
 
 **Anciennes WebView, petite tablette (601 × 962) : champs de réglage sur une colonne**

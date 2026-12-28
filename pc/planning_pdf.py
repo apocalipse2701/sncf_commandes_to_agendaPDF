@@ -2533,6 +2533,60 @@ def heures_txt(minutes):
 
 
 # ---------------------------------------------------------------------------
+#  Impôts : jours travaillés de l'année (même calcul que recapAnnee du mobile)
+# ---------------------------------------------------------------------------
+def service_compte(sv, choix=None):
+    """Service compté comme travaillé : code forcé par « choix » ({CODE: True/False}), sinon prise et fin de service
+    (PS / FS) et code qui n'est pas un repos."""
+    c = str(sv["code"]).upper() if sv.get("code") else ""
+    if c and choix and c in choix:
+        return bool(choix[c])
+    return duree_service(sv) is not None and not (c and code_affiche(sv["code"]).upper() in CODES_REPOS)
+
+
+def recap_annee(jours, annee, greves=(), choix=None, jusqu_au=None):
+    """Jours travaillés de l'année (hors grève ; un jour compte une fois ; une nuit le jour de sa prise de service),
+    par mois, avec grève, repos, jours sans commande, dimanches, fériés, nuits, et le détail par code."""
+    fin = jusqu_au if jusqu_au and jusqu_au.year == annee else dt.date(annee, 12, 31)
+    mois = [{"travailles": 0, "greve": 0, "repos": 0, "sansCommande": 0, "dimanches": 0, "feries": 0, "nuits": 0} for _ in range(12)]
+    codes, dates = {}, []
+    d = dt.date(annee, 1, 1)
+    while d <= fin:
+        m, services = mois[d.month - 1], jours.get(d) or []
+        if not services:
+            m["sansCommande"] += 1
+        else:
+            if any(code_affiche(sv["code"]).upper() in CODES_REPOS for sv in services if sv.get("code")):
+                m["repos"] += 1
+            if d in greves:
+                m["greve"] += 1
+            compte = False
+            for sv in services:
+                ok = service_compte(sv, choix)
+                if sv.get("code"):
+                    c = str(sv["code"]).upper()
+                    x = codes.setdefault(c, {"code": c, "nom": nom_affiche(sv), "jours": 0, "compte": ok,
+                                             "avecHoraires": duree_service(sv) is not None, "force": bool(choix and c in choix)})
+                    if d not in greves:
+                        x["jours"] += 1
+                compte = compte or ok
+            if compte and d not in greves:
+                m["travailles"] += 1
+                dates.append(d)
+                if d.weekday() == 6:
+                    m["dimanches"] += 1
+                if nom_ferie(d):
+                    m["feries"] += 1
+                if any(est_nuit(sv) for sv in services):
+                    m["nuits"] += 1
+        d += dt.timedelta(days=1)
+    tot = lambda k: sum(x[k] for x in mois)
+    return {"annee": annee, "fin": fin, "mois": mois, "dates": dates, "travailles": tot("travailles"), "greve": tot("greve"),
+            "repos": tot("repos"), "sansCommande": tot("sansCommande"), "dimanches": tot("dimanches"), "feries": tot("feries"),
+            "nuits": tot("nuits"), "codes": sorted(codes.values(), key=lambda x: (-x["jours"], x["code"]))}
+
+
+# ---------------------------------------------------------------------------
 #  Changements entre deux commandes
 # ---------------------------------------------------------------------------
 _R_PLAGES = re.compile(r"(\d{1,2}:\d{2})\s*[–-]\s*(\d{1,2}:\d{2})")
@@ -4481,6 +4535,10 @@ def lancer_interface():
                                       variable=self.var_infos, command=self.appliquer_panneau)
             barre.add_cascade(label="Affichage", menu=affichage)
 
+            impots = tk.Menu(barre, tearoff=False)
+            impots.add_command(label="Jours travaillés…", command=self.fenetre_impots)
+            barre.add_cascade(label="Impôts", menu=impots)
+
             aide = tk.Menu(barre, tearoff=False)
             aide.add_command(label="Aide au paramétrage…", command=self.fenetre_aide_parametrage)
             aide.add_command(label="Lisez-moi",
@@ -5346,6 +5404,150 @@ def lancer_interface():
                         if apres:
                             apres()
                     ttk.Button(fr, text="Avis vérifié : mettre la grève", command=valider).pack(side="left", padx=6)
+
+        # ---- impôts : jours travaillés de l'année ----------------------------------
+        def _annee_impots(self):
+            a = lire_prefs().get("impots_annee")
+            if a:
+                return int(a)
+            t = dt.date.today()
+            return t.year - 1 if t.month <= 5 else t.year      # jusqu'en mai : l'année à déclarer
+
+        def fenetre_impots(self):
+            """Jours travaillés de l'année (base des frais réels) : total, par mois, codes comptés (modifiables),
+            copie du résumé et export des jours (CSV)."""
+            fen = tk.Toplevel(self)
+            fen.title("Impôts : jours travaillés")
+            fen.transient(self)
+            c = ttk.Frame(fen, padding=14)
+            c.pack(fill="both", expand=True)
+            v_annee = tk.IntVar(value=self._annee_impots())
+            h = ttk.Frame(c)
+            h.pack(fill="x")
+            ttk.Button(h, text="<", width=3, command=lambda: changer(-1)).pack(side="left")
+            l_annee = ttk.Label(h, font=("", 13, "bold"), width=8, anchor="center")
+            l_annee.pack(side="left", padx=6)
+            ttk.Button(h, text=">", width=3, command=lambda: changer(1)).pack(side="left")
+            l_total = ttk.Label(c, font=("", 20, "bold"))
+            l_total.pack(anchor="w", pady=(10, 0))
+            l_sous = ttk.Label(c, foreground="#555")
+            l_sous.pack(anchor="w")
+            l_couv = ttk.Label(c, wraplength=620)
+            l_couv.pack(anchor="w", pady=(4, 8))
+            corps = ttk.Frame(c)
+            corps.pack(fill="both", expand=True)
+            arbre = ttk.Treeview(corps, columns=("m", "t", "g", "r", "s"), show="headings", height=13)
+            for col, titre, larg in (("m", "Mois", 110), ("t", "Travaillés", 90), ("g", "Grève", 60), ("r", "Repos", 60),
+                                     ("s", "Sans commande", 120)):
+                arbre.heading(col, text=titre)
+                arbre.column(col, width=larg, anchor="w" if col == "m" else "e")
+            arbre.grid(row=0, column=0, sticky="n")
+            fc = ttk.LabelFrame(corps, text=" Codes comptés ", padding=8)
+            fc.grid(row=0, column=1, sticky="nw", padx=(14, 0))
+            ttk.Label(fc, wraplength=300, foreground="#555", justify="left", text=(
+                "Par défaut, un jour compte s'il a un service avec prise et fin de service (PS / FS), hors repos et hors "
+                "grève. Cochez ou décochez un code pour le compter ou non. Un jour ne compte qu'une fois.")).pack(anchor="w")
+            liste = ttk.Frame(fc)
+            liste.pack(fill="x", pady=(6, 0))
+            etat = {}
+
+            def choix():
+                return dict(lire_prefs().get("impots_codes") or {})
+
+            def calc():
+                return recap_annee(self.pl.jours, v_annee.get(), self.pl.greves, choix(), dt.date.today())
+
+            def remplir():
+                r = calc()
+                etat["r"] = r
+                a = v_annee.get()
+                l_annee.config(text=str(a))
+                l_total.config(text=f"{r['travailles']} jour{'s' if r['travailles'] > 1 else ''} travaillé{'s' if r['travailles'] > 1 else ''}")
+                l_sous.config(text=(f"Du 1er janvier au {r['fin']:%d/%m/%Y}" if r["fin"] < dt.date(a, 12, 31) else f"Année {a} complète")
+                              + f" · grève {r['greve']} j · dimanches {r['dimanches']} · fériés {r['feries']} · nuits {r['nuits']}")
+                if r["sansCommande"]:
+                    l_couv.config(foreground="#c00000", text=f"{r['sansCommande']} jour(s) sans commande dans la période : ajoutez les "
+                                                             "bulletins manquants pour un total juste.")
+                else:
+                    l_couv.config(foreground="#1b7a3a", text="Tous les jours de la période ont une commande.")
+                arbre.delete(*arbre.get_children())
+                for i, m in enumerate(r["mois"]):
+                    arbre.insert("", "end", values=(MOIS_LONG[i].capitalize(), m["travailles"], m["greve"] or "", m["repos"],
+                                                    m["sansCommande"] or ""))
+                arbre.insert("", "end", values=("Total", r["travailles"], r["greve"], r["repos"], r["sansCommande"]), tags=("total",))
+                arbre.tag_configure("total", font=("", 10, "bold"))
+                for w in liste.winfo_children():
+                    w.destroy()
+                if not r["codes"]:
+                    ttk.Label(liste, text="Aucun service dans cette année.", foreground="#555").pack(anchor="w")
+                for x in r["codes"]:
+                    v = tk.BooleanVar(value=x["compte"])
+                    det = f"{x['jours']} j · " + ("choisi par vous" if x["force"] else "avec PS / FS" if x["avecHoraires"] else "sans PS / FS")
+                    nom = x["code"] + (f" · {x['nom']}" if x["nom"] and x["nom"].upper() != x["code"] else "")
+                    f = ttk.Frame(liste)
+                    f.pack(fill="x")
+                    ttk.Checkbutton(f, text=f"{nom}  ({det})", variable=v,
+                                    command=lambda x=x, v=v: regler(x["code"], v.get())).pack(side="left")
+                    if x["force"]:
+                        ttk.Button(f, text="Par défaut", command=lambda x=x: regler(x["code"], None)).pack(side="right")
+
+            def regler(code, valeur):
+                ch = choix()
+                if valeur is None:
+                    ch.pop(code, None)
+                else:
+                    ch[code] = bool(valeur)
+                ecrire_pref("impots_codes", ch)
+                remplir()
+
+            def changer(n):
+                v_annee.set(v_annee.get() + n)
+                ecrire_pref("impots_annee", v_annee.get())
+                remplir()
+
+            def texte():
+                r, a = etat["r"], v_annee.get()
+                l = [f"Jours travaillés {a} : {r['travailles']}" + (f" (au {r['fin']:%d/%m/%Y})" if r["fin"] < dt.date(a, 12, 31) else "")]
+                l += [f"  {MOIS_LONG[i].capitalize()} : {m['travailles']}" + (f" (grève : {m['greve']})" if m["greve"] else "")
+                      for i, m in enumerate(r["mois"])]
+                l.append(f"Grève : {r['greve']} j · repos et congés : {r['repos']} j · sans commande : {r['sansCommande']} j")
+                l.append(f"Dont dimanches : {r['dimanches']} · fériés : {r['feries']} · nuits : {r['nuits']}")
+                l.append("Codes comptés : " + (", ".join(f"{x['code']} ({x['jours']})" for x in r["codes"] if x["compte"]) or "aucun"))
+                return "\n".join(l)
+
+            def copier():
+                self.clipboard_clear()
+                self.clipboard_append(texte())
+                self.statut.config(text="Résumé des jours travaillés copié.")
+
+            def csv_jours():
+                a, r = v_annee.get(), etat["r"]
+                ch = filedialog.asksaveasfilename(parent=fen, title="Exporter les jours", initialfile=f"Jours travaillés {a}.csv",
+                                                  defaultextension=".csv", filetypes=[("CSV", "*.csv")])
+                if not ch:
+                    return
+                comptes = set(r["dates"])
+                lignes = ["Date;Jour;Services;Compté"]
+                d = dt.date(a, 1, 1)
+                while d <= r["fin"]:
+                    sv = self.pl.jours.get(d) or []
+                    txt = " + ".join(nom_affiche(x) + (f" {horaire_court(x)}" if horaire_court(x) else "") for x in sv)
+                    lignes.append(f"{d:%d/%m/%Y};{JOURS[d.weekday()].capitalize()};{txt}{' (grève)' if d in self.pl.greves else ''};"
+                                  f"{'oui' if d in comptes else 'non'}")
+                    d += dt.timedelta(days=1)
+                with open(ch, "w", encoding="utf-8-sig", newline="") as f:
+                    f.write("\r\n".join(lignes))
+                self.statut.config(text=f"Jours exportés : {ch}")
+
+            b = ttk.Frame(c, padding=(0, 10, 0, 0))
+            b.pack(fill="x")
+            ttk.Button(b, text="Copier le résumé", command=copier).pack(side="left")
+            ttk.Button(b, text="Exporter les jours (CSV)…", command=csv_jours).pack(side="left", padx=6)
+            ttk.Button(b, text="Fermer", command=fen.destroy).pack(side="right")
+            ttk.Label(c, foreground="#555", text="Base pour les frais réels (trajets domicile – travail) : à vérifier avant la "
+                                                  "déclaration.").pack(anchor="w", pady=(6, 0))
+            fen.bind("<Escape>", lambda e: fen.destroy())
+            remplir()
 
         def fenetre_aide_parametrage(self):
             """Étapes du paramétrage, avec ce qui est déjà réglé et un bouton vers chaque réglage."""
