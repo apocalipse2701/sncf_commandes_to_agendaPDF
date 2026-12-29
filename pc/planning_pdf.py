@@ -1283,6 +1283,14 @@ def periodes_sans_commande(jours, du, au):
     return res
 
 
+def bornes_annee(annee, aujourdhui=None):
+    """Vérification d'une année (impôts) : du 1er janvier au 31 décembre, ou à aujourd'hui pour l'année en cours ;
+    None si l'année n'a pas commencé."""
+    aujourdhui = aujourdhui or dt.date.today()
+    debut, fin = dt.date(annee, 1, 1), min(dt.date(annee, 12, 31), aujourdhui)
+    return (debut, fin) if fin >= debut else None
+
+
 def depuis_recherche(periodes, bornes):
     """Date de départ de la recherche dans la boîte : 60 jours avant la première période sans commande."""
     base = periodes[0][0] if periodes else (bornes[0] if bornes else dt.date.today() - dt.timedelta(days=JOURS_VERIFICATION))
@@ -5504,12 +5512,13 @@ def lancer_interface():
                                             "pour les reporter dans le PDF de sortie.")
 
         # ---- commandes manquantes ----------------------------------------------------
-        def fenetre_manquantes(self):
-            """Périodes sans commande (12 derniers mois au plus, jusqu'au dernier jour connu) et recherche approfondie
-            dans la boîte mail (tous les dossiers, depuis 60 jours avant le premier trou, sans tenir compte du relevé)."""
+        def fenetre_manquantes(self, annee=None, apres=None):
+            """Périodes sans commande (12 derniers mois au plus, jusqu'au dernier jour connu ; ou l'année donnée, du
+            1er janvier au 31 décembre ou à aujourd'hui) et recherche approfondie dans la boîte mail (tous les dossiers,
+            depuis 60 jours avant le premier trou, sans tenir compte du relevé). apres() : rappelé après un ajout."""
             import threading
             fen = tk.Toplevel(self)
-            fen.title("Commandes manquantes")
+            fen.title(f"Planning {annee} complet ?" if annee else "Commandes manquantes")
             fen.transient(self)
             c = ttk.Frame(fen, padding=14)
             c.pack(fill="both", expand=True)
@@ -5527,21 +5536,27 @@ def lancer_interface():
             etat = {}
 
             def calculer():
-                b = bornes_verification(self.pl.jours)
+                if annee:
+                    b = bornes_annee(annee)
+                else:
+                    b = bornes_verification(self.pl.jours)
                 etat["bornes"] = b
                 etat["periodes"] = periodes_sans_commande(self.pl.jours, *b) if b else []
                 arbre.delete(*arbre.get_children())
                 if not b:
-                    l_periode.config(text="Aucune commande au planning.")
+                    l_periode.config(text="Aucune commande au planning." if not annee else f"L'année {annee} n'a pas commencé.")
                     l_resume.config(text="", foreground="")
                     return
-                l_periode.config(text=f"Période vérifiée : du {b[0]:%d/%m/%Y} au {b[1]:%d/%m/%Y} (dernier jour connu ; "
-                                      "12 derniers mois au plus).")
+                l_periode.config(text=(f"Année {annee} : du {b[0]:%d/%m/%Y} au {b[1]:%d/%m/%Y}"
+                                       + (" (aujourd'hui)." if b[1] < dt.date(annee, 12, 31) else ".")) if annee else
+                                 f"Période vérifiée : du {b[0]:%d/%m/%Y} au {b[1]:%d/%m/%Y} (dernier jour connu ; "
+                                 "12 derniers mois au plus).")
                 p = etat["periodes"]
                 n = sum(x[2] for x in p)
                 l_resume.config(foreground="#c00000" if p else "#1b7a3a", text=(
                     f"{len(p)} période{'s' if len(p) > 1 else ''} sans commande ({n} jour{'s' if n > 1 else ''})" if p
-                    else "Aucun jour sans commande dans cette période."))
+                    else (f"Planning {annee} complet : chaque jour a une commande." if annee
+                          else "Aucun jour sans commande dans cette période.")))
                 for i, (du, au, k) in enumerate(p):
                     arbre.insert("", "end", iid=str(i), values=(f"{JOURS[du.weekday()][:3]}. {du:%d/%m/%Y}",
                                                               f"{JOURS[au.weekday()][:3]}. {au:%d/%m/%Y}", k))
@@ -5640,6 +5655,8 @@ def lancer_interface():
                             self.pl.recus_mail.update(recus)
                         if crees:
                             self.actualiser()
+                            if apres:
+                                apres()
                         calculer()
                         expliquer()
                         l = [f"Boîte fouillée : {len(rapport['dossiers'])} dossier(s), {rapport['examines']} message(s) depuis le "
@@ -6098,9 +6115,9 @@ def lancer_interface():
                               + f" · grève {r['greve']} j · dimanches {r['dimanches']} · fériés {r['feries']} · nuits {r['nuits']}")
                 if r["sansCommande"]:
                     l_couv.config(foreground="#c00000", text=f"{r['sansCommande']} jour(s) sans commande dans la période : ajoutez les "
-                                                             "bulletins manquants pour un total juste.")
+                                                             "bulletins manquants pour un total juste (« Vérifier que l'année est complète… »).")
                 else:
-                    l_couv.config(foreground="#1b7a3a", text="Tous les jours de la période ont une commande.")
+                    l_couv.config(foreground="#1b7a3a", text="Planning complet : tous les jours de la période ont une commande.")
                 k = remplir_km(r)
                 arbre.delete(*arbre.get_children())
                 for i, m in enumerate(r["mois"]):
@@ -6189,6 +6206,8 @@ def lancer_interface():
             b.pack(fill="x")
             ttk.Button(b, text="Copier le résumé", command=copier).pack(side="left")
             ttk.Button(b, text="Exporter les jours (CSV)…", command=csv_jours).pack(side="left", padx=6)
+            ttk.Button(b, text="Vérifier que l'année est complète…",
+                       command=lambda: self.fenetre_manquantes(v_annee.get(), apres=lambda: fen.winfo_exists() and remplir())).pack(side="left")
             ttk.Button(b, text="Fermer", command=fen.destroy).pack(side="right")
             ttk.Label(c, foreground="#555", wraplength=660, justify="left", text=(
                 "Base pour les frais réels (trajets domicile – travail) : à vérifier avant la déclaration. Aux impôts, la distance "

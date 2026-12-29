@@ -7,6 +7,14 @@ Numéro de version : **MAJEUR.MINEUR.CORRECTIF**
 
 Chaque version existe pour le téléphone (`PlanningCommandes.apk` manuelle, `PlanningCommandes-mail.apk`, et depuis 2.9.0 `PlanningCommandes-lecture.apk` pour un proche) et pour Windows (`PlanningPDF.exe` manuelle, `PlanningPDF-mail.exe`). Le « numéro de fabrication » (N) est celui de GitHub ; chaque fabrication est gardée sur la page Releases (« Version X.Y.Z (fabrication N) »).
 
+## 2.20.0 — 29 décembre 2026
+
+**Impôts : vérifier que le planning de l'année est complet (PC et Android)**
+- Dans Impôts, bouton **Vérifier que l'année est complète** : chaque jour du 1er janvier au 31 décembre (à aujourd'hui pour l'année en cours) doit avoir une commande.
+- Réponse « Planning complet », ou la liste des périodes sans commande (touchez / double-cliquez une période pour la voir au planning).
+- S'il manque des jours (versions mail) : **Chercher dans la boîte mail**, la même recherche que « Commandes manquantes » (tous les dossiers), depuis 60 jours avant le premier trou de l'année. Les bulletins trouvés sont ajoutés et les chiffres des impôts se mettent à jour.
+- PC : le bouton ouvre la fenêtre « Commandes manquantes » limitée à l'année.
+
 ## 2.19.0 — 29 décembre 2026
 
 **Statistiques par lieu de travail (PC et Android)**
