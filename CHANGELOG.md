@@ -7,6 +7,15 @@ Numéro de version : **MAJEUR.MINEUR.CORRECTIF**
 
 Chaque version existe pour le téléphone (`PlanningCommandes.apk` manuelle, `PlanningCommandes-mail.apk`, et depuis 2.9.0 `PlanningCommandes-lecture.apk` pour un proche) et pour Windows (`PlanningPDF.exe` manuelle, `PlanningPDF-mail.exe`). Le « numéro de fabrication » (N) est celui de GitHub ; chaque fabrication est gardée sur la page Releases (« Version X.Y.Z (fabrication N) »).
 
+## 2.18.0 — 29 décembre 2026
+
+**Commandes manquantes : vérification et recherche approfondie dans la boîte mail (PC et Android)**
+- Téléphone : onglet **Commandes**, bloc « Commandes manquantes ». PC : menu **Fichier › Commandes manquantes…**
+- Liste les périodes sans aucune commande, des 12 derniers mois au plus jusqu'au dernier jour connu. Touchez (ou double-cliquez) une période pour la voir au planning.
+- **Chercher dans la boîte mail** (versions mail) : fouille **tous les dossiers** de la boîte (réception, archives, indésirables, corbeille… sauf envoyés et brouillons), depuis 60 jours avant le premier trou, sans tenir compte du dernier relevé. Rien n'est modifié dans la boîte.
+- Sont repris les bulletins « bulletin de commande » / « contrairement » de n'importe quel expéditeur, et les PDF de vos expéditeurs même avec un autre nom, s'ils se lisent comme un bulletin. Les bulletins déjà connus sont ignorés.
+- Les bulletins trouvés sont ajoutés au planning (et rangés). Le compte rendu dit dans quels dossiers ils étaient, combien étaient déjà connus, et quelles autres adresses envoient des bulletins (à ajouter aux expéditeurs). Il dit aussi les périodes qui restent sans commande : celles-là ne sont pas dans la boîte.
+
 ## 2.17.0 — 29 décembre 2026
 
 **Impôts : kilomètres domicile – travail de l'année (PC et Android)**

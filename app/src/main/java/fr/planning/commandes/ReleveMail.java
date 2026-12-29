@@ -273,6 +273,96 @@ public class ReleveMail extends JobService {
         return res;
     }
 
+    /**
+     * Commandes manquantes : recherche approfondie dans tous les dossiers de la boîte (réglages enregistrés).
+     * o = {depuis: "AAAA-MM-JJ", connus: [empreintes déjà importées]}. Les PDF trouvés vont dans le dossier des
+     * commandes en attente (« 0-n-nom »), avec « verifier » dans leurs infos s'ils n'ont pas un nom de bulletin.
+     * Renvoie {ok, texte, nouveaux, examines, deja, limite, dossiers [{nom, messages, trouves}], autres [{adresse, nb}]}.
+     */
+    static JSONObject rechercherManquantes(Context c, JSONObject o) {
+        synchronized (VERROU) {
+            JSONObject res = new JSONObject();
+            try {
+                SharedPreferences p = prefs(c);
+                String adresse = p.getString("adresse", ""), mdpChiffre = p.getString("mdp", "");
+                if (adresse.isEmpty() || mdpChiffre.isEmpty()) throw new IOException("réglez d'abord la boîte mail (adresse et mot de passe)");
+                List<String> exp = expediteurs(p);
+                if (exp.isEmpty()) throw new IOException("aucun expéditeur indiqué");
+                String mdp;
+                try {
+                    mdp = CoffreMail.dechiffrer(mdpChiffre);
+                } catch (Exception e) {
+                    throw new IOException("mot de passe à ressaisir dans les réglages");
+                }
+                long depuis;
+                try {
+                    depuis = new SimpleDateFormat("yyyy-MM-dd", Locale.FRANCE).parse(o.optString("depuis", "")).getTime();
+                } catch (Exception e) {
+                    depuis = System.currentTimeMillis() - 365L * 86400000L;
+                }
+                java.util.Set<String> connus = new java.util.HashSet<>();
+                JSONArray a = o.optJSONArray("connus");
+                if (a != null) for (int i = 0; i < a.length(); i++) connus.add(a.optString(i));
+                CourrierImap.Recherche r = new CourrierImap().rechercher(p.getString("serveur", SERVEUR_DEFAUT),
+                        p.getInt("port", PORT_DEFAUT), adresse, mdp, exp, depuis, connus);
+                File d = dossier(c);
+                int k = 0;
+                for (CourrierImap.Piece piece : r.pieces) {
+                    File f = new File(d, String.format(Locale.ROOT, "0-%04d-%s", k++, piece.nom));
+                    try (FileOutputStream out = new FileOutputStream(f)) {
+                        out.write(piece.octets);
+                    }
+                    try (FileOutputStream out = new FileOutputStream(infos(f))) {
+                        JSONObject x = new JSONObject();
+                        x.put("expediteur", piece.repondreA);
+                        x.put("messageId", piece.messageId);
+                        x.put("sujet", piece.sujet);
+                        x.put("date", piece.date);
+                        x.put("dossier", piece.dossier);
+                        if (!piece.nomOk) x.put("verifier", true);
+                        out.write(x.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    } catch (Exception e) {
+                        // sans ces infos, la confirmation proposera les expéditeurs réglés
+                    }
+                }
+                JSONArray ds = new JSONArray();
+                for (int i = 0; i < r.dossiers.size(); i++) {
+                    JSONObject x = new JSONObject();
+                    x.put("nom", r.dossiers.get(i));
+                    x.put("messages", r.messages.get(i));
+                    x.put("trouves", r.trouves.get(i));
+                    ds.put(x);
+                }
+                JSONArray au = new JSONArray();
+                for (java.util.Map.Entry<String, Integer> e : r.autres.entrySet()) {
+                    JSONObject x = new JSONObject();
+                    x.put("adresse", e.getKey());
+                    x.put("nb", e.getValue());
+                    au.put(x);
+                }
+                res.put("ok", true);
+                res.put("nouveaux", r.pieces.size());
+                res.put("examines", r.examines);
+                res.put("deja", r.deja);
+                res.put("limite", r.limite);
+                res.put("dossiers", ds);
+                res.put("autres", au);
+                res.put("texte", "");
+            } catch (Exception e) {
+                String m = e.getMessage();
+                if (e instanceof java.net.UnknownHostException) m = "pas d'Internet ou serveur introuvable";
+                else if (e instanceof java.net.SocketTimeoutException) m = "le serveur ne répond pas";
+                try {
+                    res.put("ok", false);
+                    res.put("texte", "Recherche impossible : " + (m == null || m.isEmpty() ? e.getClass().getSimpleName() : m));
+                } catch (org.json.JSONException ignore) {
+                    // impossible
+                }
+            }
+            return res;
+        }
+    }
+
     /** PDF reçus et pas encore importés, du plus ancien au plus récent. */
     /** Infos du mail reçu (expéditeur, Message-ID, sujet), gardées à côté du PDF : « <pdf>.json ». */
     static File infos(File pdf) {

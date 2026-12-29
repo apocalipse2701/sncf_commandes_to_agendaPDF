@@ -134,6 +134,9 @@ DOSSIER « commande »
         2026-10-02 au 2026-10-13 - Commande (édition du 2026-09-22 15h05).pdf
   • Un fichier identique à un bulletin déjà rangé, ou un PDF qui n'est
     pas un bulletin, est laissé tel quel (signalé par un message).
+  • Fichier › « Commandes manquantes… » : périodes sans commande (12 derniers
+    mois au plus) ; version mail : « Chercher les commandes manquantes » fouille
+    tous les dossiers de la boîte et ajoute les bulletins trouvés.
   • Fichier › « Exporter les bulletins en ZIP… » : tout le dossier
     « commande » (avec ses dossiers année / mois) dans une archive ZIP, pour
     le sauvegarder ou l'envoyer. Le téléphone fait le même ZIP.

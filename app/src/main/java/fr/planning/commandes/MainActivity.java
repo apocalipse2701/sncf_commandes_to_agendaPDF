@@ -841,6 +841,20 @@ public class MainActivity extends Activity {
             }).start();
         }
 
+        /** Commandes manquantes : recherche approfondie dans toute la boîte ; réponse dans window.__manquantesTrouvees(…). */
+        @JavascriptInterface
+        public void mailRechercherManquantes(String json) {
+            new Thread(() -> {
+                JSONObject o;
+                try {
+                    o = new JSONObject(json);
+                } catch (Exception e) {
+                    o = new JSONObject();
+                }
+                appelerPage("__manquantesTrouvees", ReleveMail.rechercherManquantes(MainActivity.this, o).toString());
+            }).start();
+        }
+
         /** Cherche dans la boîte qui envoie les bulletins ; réponse dans window.__expediteursTrouves({ok, texte, expediteurs}). */
         @JavascriptInterface
         public void mailChercherExpediteurs(String json) {
@@ -890,6 +904,8 @@ public class MainActivity extends Activity {
                     o.put("expediteur", x.optString("expediteur", ""));
                     o.put("messageId", x.optString("messageId", ""));
                     o.put("sujet", x.optString("sujet", ""));
+                    o.put("verifier", x.optBoolean("verifier", false));
+                    o.put("dossier", x.optString("dossier", ""));
                     l.put(o);
                     total += f.length();
                 } catch (Exception e) {

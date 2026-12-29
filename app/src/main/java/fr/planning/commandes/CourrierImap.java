@@ -52,6 +52,9 @@ final class CourrierImap {
         final byte[] octets;
         /** Pour répondre (confirmation de réception) : adresse de réponse, Message-ID et sujet du mail reçu. */
         String repondreA = "", messageId = "", sujet = "";
+        /** Recherche des commandes manquantes : dossier de la boîte, nom accepté (sinon PDF d'un expéditeur à vérifier). */
+        String dossier = "INBOX";
+        boolean nomOk = true;
 
         Piece(long uid, String nom, String expediteur, String date, byte[] octets) {
             this.uid = uid;
@@ -269,6 +272,190 @@ final class CourrierImap {
             fermer();
         }
         return l;
+    }
+
+    // ------------------------------------------------------------------ commandes manquantes : recherche approfondie
+
+    /** Mêmes limites que planning_pdf.py (RECHERCHE_MAX_DOSSIER, RECHERCHE_MAX_PIECES). */
+    static final int RECHERCHE_MAX_DOSSIER = 3000, RECHERCHE_MAX_PIECES = 400;
+    private static final Pattern DOSSIER_IGNORE = Pattern.compile(
+            "sent|envoy|draft|brouillon|outbox|boite d.envoi|notes|calendar|calendrier|contacts", Pattern.CASE_INSENSITIVE);
+
+    /** Résultat de la recherche des commandes manquantes. */
+    static final class Recherche {
+        final List<Piece> pieces = new ArrayList<>();
+        final List<String> dossiers = new ArrayList<>();             // noms lisibles
+        final List<Integer> messages = new ArrayList<>(), trouves = new ArrayList<>();
+        final java.util.Map<String, Integer> autres = new java.util.TreeMap<>();
+        int deja, examines;
+        boolean limite;
+    }
+
+    /** Nom de dossier IMAP (UTF-7 modifié, « &AOk- ») → texte lisible. */
+    static String utf7(String nom) {
+        Matcher m = Pattern.compile("&([A-Za-z0-9+,]*)-").matcher(nom);
+        StringBuffer b = new StringBuffer();
+        while (m.find()) {
+            String x = m.group(1), r;
+            if (x.isEmpty()) r = "&";
+            else {
+                try {
+                    String b64 = x.replace(',', '/');
+                    while (b64.length() % 4 != 0) b64 += "=";
+                    r = new String(android.util.Base64.decode(b64, android.util.Base64.DEFAULT), StandardCharsets.UTF_16BE);
+                } catch (Exception e) {
+                    r = m.group(0);
+                }
+            }
+            m.appendReplacement(b, Matcher.quoteReplacement(r));
+        }
+        m.appendTail(b);
+        return b.toString();
+    }
+
+    /** Dossiers à fouiller : tous ceux qu'on peut ouvrir sauf envoyés, brouillons et autres non-courrier ; [brut, lisible]. */
+    private List<String[]> dossiers() throws IOException {
+        List<String[]> l = new ArrayList<>();
+        List<String> rep = commandeComplete("LIST \"\" \"*\"");
+        Pattern p = Pattern.compile("^\\* LIST \\(([^)]*)\\) (NIL|\"(?:[^\"\\\\]|\\\\.)*\") (.*)$", Pattern.CASE_INSENSITIVE);
+        for (String ligne : rep) {
+            Matcher m = p.matcher(ligne.trim());
+            if (!m.find()) continue;
+            String drapeaux = m.group(1).toLowerCase(Locale.ROOT), nom = m.group(3).trim();
+            if (nom.startsWith("\u0001") && nom.endsWith("\u0002")) nom = nom.substring(1, nom.length() - 1);
+            else if (nom.length() >= 2 && nom.startsWith("\"") && nom.endsWith("\""))
+                nom = nom.substring(1, nom.length() - 1).replace("\\\"", "\"").replace("\\\\", "\\");
+            if (drapeaux.contains("\\noselect") || drapeaux.contains("\\nonexistent") || drapeaux.contains("\\sent")
+                    || drapeaux.contains("\\drafts")) continue;
+            String lisible = utf7(nom);
+            if (!nom.equalsIgnoreCase("INBOX") && DOSSIER_IGNORE.matcher(lisible).find()
+                    && !drapeaux.contains("\\junk") && !drapeaux.contains("\\trash")) continue;
+            l.add(new String[]{nom, lisible});
+        }
+        java.util.Collections.sort(l, (a, b) -> {
+            boolean ia = a[0].equalsIgnoreCase("INBOX"), ib = b[0].equalsIgnoreCase("INBOX");
+            return ia != ib ? (ia ? -1 : 1) : a[1].compareToIgnoreCase(b[1]);
+        });
+        if (l.isEmpty()) l.add(new String[]{"INBOX", "INBOX"});
+        return l;
+    }
+
+    /** Empreinte d'un PDF comme la page (SHA-256, 32 premiers caractères hexadécimaux). */
+    static String empreinte(byte[] o) {
+        try {
+            byte[] h = java.security.MessageDigest.getInstance("SHA-256").digest(o);
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < 16; i++) b.append(String.format("%02x", h[i] & 0xff));
+            return b.toString();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            return "";
+        }
+    }
+
+    /**
+     * Recherche approfondie (lecture seule) dans TOUS les dossiers depuis « depuis » (ms), quel que soit le dernier
+     * relevé : PDF « bulletin de commande »/« contrairement » de n'importe quel expéditeur, et tout PDF des expéditeurs
+     * choisis (nomOk faux : à vérifier par la page). « connus » : empreintes des PDF déjà importés (ignorés).
+     * Même logique que rechercher_commandes (planning_pdf.py).
+     */
+    Recherche rechercher(String serveur, int port, String adresse, String motDePasse, List<String> expediteurs,
+                         long depuis, java.util.Set<String> connus) throws IOException {
+        Recherche r = new Recherche();
+        java.util.Set<String> vus = new java.util.HashSet<>();
+        List<String> exp = new ArrayList<>();
+        for (String e : expediteurs) if (!e.trim().isEmpty()) exp.add(e.trim().toLowerCase(Locale.ROOT));
+        connecter(serveur, port);
+        socket.setSoTimeout(60000);
+        try {
+            lireLigne();
+            List<String> rep = commande("LOGIN " + quoter(adresse) + " " + quoter(motDePasse), null);
+            if (!ok(rep)) throw new IOException("connexion refusée : adresse ou mot de passe incorrect");
+            for (String[] d : dossiers()) {
+                rep = commande("EXAMINE " + quoter(d[0]), null);
+                if (!ok(rep)) continue;
+                rep = commande("UID SEARCH SINCE " + dateImap(new Date(depuis)), null);
+                if (!ok(rep)) continue;
+                List<Long> uids = new ArrayList<>();
+                for (String l : rep) {
+                    if (!l.toUpperCase(Locale.ROOT).startsWith("* SEARCH")) continue;
+                    for (String x : l.substring(8).trim().split("\\s+")) if (!x.isEmpty()) uids.add(Long.parseLong(x));
+                }
+                java.util.Collections.sort(uids);
+                if (uids.size() > RECHERCHE_MAX_DOSSIER) {
+                    uids = new ArrayList<>(uids.subList(uids.size() - RECHERCHE_MAX_DOSSIER, uids.size()));
+                    r.limite = true;
+                }
+                int idx = r.dossiers.size();
+                r.dossiers.add(d[1]);
+                r.messages.add(uids.size());
+                r.trouves.add(0);
+                r.examines += uids.size();
+                List<Long> candidats = new ArrayList<>();
+                for (int i = 0; i < uids.size(); i += 100) {
+                    List<String> lignes = commandeComplete("UID FETCH " + liste(uids.subList(i, Math.min(uids.size(), i + 100)))
+                            + " (UID BODYSTRUCTURE BODY.PEEK[HEADER.FIELDS (FROM)])");
+                    for (String l : lignes) {
+                        Matcher m = Pattern.compile("\\bUID (\\d+)").matcher(l);
+                        if (!l.startsWith("* ") || !m.find()) continue;
+                        String structure = l, entete = "";
+                        int k = l.toUpperCase(Locale.ROOT).indexOf("HEADER.FIELDS");
+                        int a = k < 0 ? -1 : l.indexOf('\u0001', k), b = a < 0 ? -1 : l.indexOf('\u0002', a);
+                        if (a >= 0 && b > a) {
+                            entete = l.substring(a + 1, b);
+                            structure = l.substring(0, a) + l.substring(b + 1);
+                        }
+                        Matcher de = Pattern.compile("(?i)From:(.*(?:\\r?\\n[ \\t].*)*)").matcher(entete);
+                        String adr = de.find() ? adresse(Mime.motsEncodes(de.group(1).replaceAll("\\r?\\n", " ").trim())) : "";
+                        if ((exp.contains(adr) && structure.toLowerCase(Locale.ROOT).contains("pdf")) || structureCommande(structure))
+                            candidats.add(Long.parseLong(m.group(1)));
+                    }
+                }
+                for (long uid : candidats) {
+                    if (r.pieces.size() >= RECHERCHE_MAX_PIECES) {
+                        r.limite = true;
+                        break;
+                    }
+                    byte[][] corps = new byte[1][];
+                    rep = commande("UID FETCH " + uid + " BODY.PEEK[]", corps);
+                    if (!ok(rep) || corps[0] == null) continue;
+                    Mime.Message msg = Mime.lire(corps[0]);
+                    String adr = adresse(msg.de);
+                    boolean duBon = exp.contains(adr);
+                    for (Mime.Partie p : msg.pdf) {
+                        boolean nomOk = nomAccepte(p.nom);
+                        if (!nomOk && !duBon) continue;
+                        if (nomOk && !duBon) {
+                            String cle = adr.isEmpty() ? "?" : adr;
+                            Integer n = r.autres.get(cle);
+                            r.autres.put(cle, n == null ? 1 : n + 1);
+                        }
+                        String h = empreinte(p.octets);
+                        if (connus.contains(h) || vus.contains(h)) {
+                            if (connus.contains(h) && !vus.contains(h)) r.deja++;
+                            vus.add(h);
+                            continue;
+                        }
+                        vus.add(h);
+                        Piece piece = new Piece(uid, p.nom.isEmpty() ? "commande-" + uid + ".pdf" : p.nom, msg.de, msg.date, p.octets);
+                        piece.repondreA = adresse(msg.repondreA.isEmpty() ? msg.de : msg.repondreA);
+                        piece.messageId = msg.messageId;
+                        piece.sujet = msg.sujet;
+                        piece.dossier = d[1];
+                        piece.nomOk = nomOk;
+                        r.pieces.add(piece);
+                        r.trouves.set(idx, r.trouves.get(idx) + 1);
+                    }
+                }
+            }
+            try {
+                commande("LOGOUT", null);
+            } catch (IOException e) {
+                // le serveur ferme parfois avant de répondre
+            }
+        } finally {
+            fermer();
+        }
+        return r;
     }
 
     // ------------------------------------------------------------------ « Trouver les expéditeurs »

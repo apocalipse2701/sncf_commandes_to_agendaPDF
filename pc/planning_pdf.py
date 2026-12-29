@@ -1248,6 +1248,229 @@ def relever_mail(adresse, mot_de_passe, expediteurs, uid_validite=0, dernier_uid
             pass
 
 
+# ---------------------------------------------------------------------------
+#  Commandes manquantes : jours sans commande et recherche approfondie dans la boîte mail
+# ---------------------------------------------------------------------------
+JOURS_VERIFICATION = 365          # période vérifiée : les 12 derniers mois (au plus) jusqu'au dernier jour connu
+MARGE_RECHERCHE = 60              # une commande arrive avant la période qu'elle couvre : on cherche 60 jours plus tôt
+RECHERCHE_MAX_DOSSIER, RECHERCHE_MAX_PIECES = 3000, 400
+_R_DOSSIER_IGNORE = re.compile(r"sent|envoy|draft|brouillon|outbox|boite d.envoi|notes|calendar|calendrier|contacts", re.I)
+
+
+def bornes_verification(jours, aujourdhui=None):
+    """(début, fin) de la vérification : du premier jour connu (au plus 12 mois avant aujourd'hui) au dernier jour
+    connu ; None sans aucun jour."""
+    connus = sorted(d for d, sv in jours.items() if sv)
+    if not connus:
+        return None
+    aujourdhui = aujourdhui or dt.date.today()
+    return max(connus[0], aujourdhui - dt.timedelta(days=JOURS_VERIFICATION)), connus[-1]
+
+
+def periodes_sans_commande(jours, du, au):
+    """Périodes de jours consécutifs sans aucun service entre du et au : [(début, fin, nombre de jours)]."""
+    res, debut, d = [], None, du
+    while d <= au:
+        vide = not jours.get(d)
+        if vide and debut is None:
+            debut = d
+        if not vide and debut is not None:
+            res.append((debut, d - dt.timedelta(days=1), (d - debut).days))
+            debut = None
+        d += dt.timedelta(days=1)
+    if debut is not None:
+        res.append((debut, au, (au - debut).days + 1))
+    return res
+
+
+def depuis_recherche(periodes, bornes):
+    """Date de départ de la recherche dans la boîte : 60 jours avant la première période sans commande."""
+    base = periodes[0][0] if periodes else (bornes[0] if bornes else dt.date.today() - dt.timedelta(days=JOURS_VERIFICATION))
+    return base - dt.timedelta(days=MARGE_RECHERCHE)
+
+
+def _utf7_imap(nom):
+    """Nom de dossier IMAP (UTF-7 modifié, « &AOk- ») → texte lisible."""
+    import base64
+
+    def dec(m):
+        b = m.group(1)
+        if not b:
+            return "&"
+        b = b.replace(",", "/")
+        try:
+            return base64.b64decode(b + "=" * (-len(b) % 4)).decode("utf-16-be")
+        except Exception:
+            return m.group(0)
+    return re.sub(r"&([A-Za-z0-9+,]*)-", dec, nom)
+
+
+def _dossiers_imap(imap):
+    """Dossiers à fouiller : tous ceux qu'on peut ouvrir, sauf envoyés, brouillons et autres non-courrier.
+    [(nom brut, nom lisible)], la boîte de réception d'abord."""
+    typ, data = imap.list()
+    res = []
+    if typ != "OK":
+        return [("INBOX", "INBOX")]
+    lignes, i = list(data or []), 0
+    for x in lignes:
+        if isinstance(x, tuple):                       # nom en littéral
+            ligne = x[0].decode("utf-8", "replace") + '"' + x[1].decode("utf-8", "replace").replace('"', '\\"') + '"'
+        elif isinstance(x, bytes):
+            ligne = x.decode("utf-8", "replace")
+        else:
+            continue
+        m = re.match(r'^\(([^)]*)\) (NIL|"(?:[^"\\]|\\.)*") (.+)$', ligne.strip())
+        if not m:
+            continue
+        drapeaux, nom = m.group(1).lower(), m.group(3).strip()
+        if nom.startswith('"') and nom.endswith('"'):
+            nom = nom[1:-1].replace('\\"', '"').replace("\\\\", "\\")
+        if "\\noselect" in drapeaux or "\\nonexistent" in drapeaux or "\\sent" in drapeaux or "\\drafts" in drapeaux:
+            continue
+        lisible = _utf7_imap(nom)
+        if nom.upper() != "INBOX" and _R_DOSSIER_IGNORE.search(lisible) and "\\junk" not in drapeaux and "\\trash" not in drapeaux:
+            continue
+        res.append((nom, lisible))
+    res.sort(key=lambda x: (x[0].upper() != "INBOX", x[1].lower()))
+    return res or [("INBOX", "INBOX")]
+
+
+def _date_imap(d):
+    return f"{d.day}-{['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.month - 1]}-{d.year}"
+
+
+def rechercher_commandes(adresse, mot_de_passe, expediteurs, depuis, connus=(), serveur=MAIL_SERVEUR, port=MAIL_PORT,
+                         ssl=True, infos=None, avance=None):
+    """Recherche approfondie (lecture seule) de bulletins dans TOUS les dossiers de la boîte depuis la date donnée,
+    quel que soit le dernier relevé : PDF « bulletin de commande »/« contrairement » de n'importe quel expéditeur, et
+    tout PDF des expéditeurs choisis (à vérifier : « nom_ok » faux). connus : md5 des PDF déjà là (ignorés).
+    Renvoie (pièces [(clé, nom, octets, dossier, nom_ok)], rapport {dossiers [{nom, messages, trouves}], autres
+    {adresse: nb}, deja, examines, limite}). avance(texte) : progression."""
+    import imaplib
+    import hashlib
+    import email
+    from email import policy
+    from email.utils import parseaddr
+    expediteurs = [e.strip().lower() for e in expediteurs if e and e.strip()]
+    connus = set(connus)
+    try:
+        imap = imaplib.IMAP4_SSL(serveur, port, timeout=60) if ssl else imaplib.IMAP4(serveur, port, timeout=60)
+    except (OSError, imaplib.IMAP4.error) as ex:
+        raise OSError(f"serveur {serveur} injoignable ({ex})")
+    pieces, rapport = [], {"dossiers": [], "autres": {}, "deja": 0, "examines": 0, "limite": False}
+    vus = set()
+    try:
+        try:
+            imap.login(adresse, mot_de_passe)
+        except imaplib.IMAP4.error:
+            raise OSError("connexion refusée : adresse ou mot de passe incorrect")
+        for brut_nom, nom in _dossiers_imap(imap):
+            if avance:
+                avance(f"Dossier « {nom} »…")
+            try:
+                if imap.select(_quoter_imap(brut_nom), readonly=True)[0] != "OK":
+                    continue
+                typ, data = imap.uid("SEARCH", None, f"SINCE {_date_imap(depuis)}")
+            except imaplib.IMAP4.error:
+                continue
+            if typ != "OK":
+                continue
+            uids = sorted(int(x) for x in (data[0] or b"").split())
+            if len(uids) > RECHERCHE_MAX_DOSSIER:
+                uids, rapport["limite"] = uids[-RECHERCHE_MAX_DOSSIER:], True
+            info_d = {"nom": nom, "messages": len(uids), "trouves": 0}
+            rapport["dossiers"].append(info_d)
+            rapport["examines"] += len(uids)
+            candidats = []
+            for i in range(0, len(uids), 100):
+                lot = ",".join(map(str, uids[i:i + 100]))
+                try:
+                    typ, data = imap.uid("FETCH", lot, "(UID BODYSTRUCTURE BODY.PEEK[HEADER.FIELDS (FROM)])")
+                except imaplib.IMAP4.error:
+                    continue
+                if typ != "OK":
+                    continue
+                for bloc in _reponses_fetch(data):
+                    m = re.search(r"\bUID (\d+)", bloc)
+                    if not m:
+                        continue
+                    lit = re.search(r"HEADER\.FIELDS \([^)]*\)\]\s*\{(\d+)\}", bloc, re.I)
+                    if lit:                                   # en-tête From en littéral, avant ou après la structure
+                        n = int(lit.group(1))
+                        entete = bloc[lit.end():lit.end() + n]
+                        structure = bloc[:lit.start()] + bloc[lit.end() + n:]
+                    else:
+                        structure, entete = bloc, ""
+                    de = re.search(r"From:(.*(?:\r?\n[ \t].*)*)", entete, re.I)
+                    adr = parseaddr(de.group(1).replace("\r\n", " ").strip())[1].lower() if de else ""
+                    if (adr in expediteurs and "pdf" in structure.lower()) or _bodystructure_commande(structure):
+                        candidats.append(int(m.group(1)))
+            for uid in candidats:
+                if len(pieces) >= RECHERCHE_MAX_PIECES:
+                    rapport["limite"] = True
+                    break
+                try:
+                    typ, data = imap.uid("FETCH", str(uid), "(BODY.PEEK[])")
+                except imaplib.IMAP4.error:
+                    continue
+                brut = next((x[1] for x in data if isinstance(x, tuple)), None) if typ == "OK" else None
+                if not brut:
+                    continue
+                msg = email.message_from_bytes(brut, policy=policy.default)
+                adr = parseaddr(str(msg.get("From", "")))[1].strip().lower()
+                du_bon = adr in expediteurs
+                cle = f"{nom}:{uid}"
+                for partie in msg.walk():
+                    if partie.is_multipart():
+                        continue
+                    nom_pj = partie.get_filename() or ""
+                    type_ = partie.get_content_type()
+                    if type_ != "application/pdf" and not (nom_pj.lower().endswith(".pdf") and type_.startswith("application/")):
+                        continue
+                    octets = partie.get_payload(decode=True) or b""
+                    if octets[:4] != b"%PDF":
+                        continue
+                    nom_ok = nom_pdf_accepte(nom_pj)
+                    if not nom_ok and not du_bon:
+                        continue
+                    if nom_ok and not du_bon:
+                        rapport["autres"][adr or "?"] = rapport["autres"].get(adr or "?", 0) + 1
+                    h = hashlib.md5(octets).hexdigest()
+                    if h in connus or h in vus:
+                        rapport["deja"] += 1 if h in connus and h not in vus else 0
+                        vus.add(h)
+                        continue
+                    vus.add(h)
+                    propre = re.sub(r'[\\/:*?"<>|\r\n]', "_", nom_pj).strip() or f"commande-{uid}.pdf"
+                    pieces.append((cle, propre, octets, nom, nom_ok))
+                    info_d["trouves"] += 1
+                    if infos is not None:
+                        infos[cle] = infos_message(brut)
+        return pieces, rapport
+    finally:
+        try:
+            imap.logout()
+        except Exception:
+            pass
+
+
+def est_bulletin(octets):
+    """Le PDF est-il un bulletin de commande lisible (au moins un jour) ?"""
+    fd, chemin = tempfile.mkstemp(suffix=".pdf")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(octets)
+        return bool(lire_bulletin(chemin)["jours"])
+    except Exception:
+        return False
+    finally:
+        try:
+            os.remove(chemin)
+        except OSError:
+            pass
+
+
 # Boîtes mail proposées (regles.json, communes au PC et à Android) : nom, serveur IMAP, port, domaines, aide
 FOURNISSEURS_MAIL = REGLES.get("fournisseurs_mail", [])
 MAIL_NON_PRIS = REGLES.get("mail_non_pris_en_charge", {"domaines": [], "message": ""})
@@ -4518,6 +4741,7 @@ def lancer_interface():
             fichier.add_command(label="Ajouter une commande…", accelerator=f"{ctrl}+O", command=self.ouvrir)
             fichier.add_command(label="Dossier commande", accelerator=f"{ctrl}+D", command=self.dossier_commande)
             fichier.add_command(label="Exporter les bulletins en ZIP…", command=self.exporter_bulletins_zip)
+            fichier.add_command(label="Commandes manquantes…", command=self.fenetre_manquantes)
             fichier.add_command(label="Sauvegarder les bulletins (NAS, kDrive…)…", command=self.fenetre_sauvegarde_bulletins)
             fichier.add_command(label="Déclaration de grève (DII)…", command=lambda: self.fenetre_dii(None))
             fichier.add_command(label="Suivi des DII (avis de l'établissement)…", command=self.fenetre_suivi_dii)
@@ -5207,6 +5431,175 @@ def lancer_interface():
                 else:
                     self.statut.config(text="Codes mis à jour. Cliquez sur « Mettre à jour le PDF » "
                                             "pour les reporter dans le PDF de sortie.")
+
+        # ---- commandes manquantes ----------------------------------------------------
+        def fenetre_manquantes(self):
+            """Périodes sans commande (12 derniers mois au plus, jusqu'au dernier jour connu) et recherche approfondie
+            dans la boîte mail (tous les dossiers, depuis 60 jours avant le premier trou, sans tenir compte du relevé)."""
+            import threading
+            fen = tk.Toplevel(self)
+            fen.title("Commandes manquantes")
+            fen.transient(self)
+            c = ttk.Frame(fen, padding=14)
+            c.pack(fill="both", expand=True)
+            l_periode = ttk.Label(c, foreground="#555", wraplength=600, justify="left")
+            l_periode.pack(anchor="w")
+            l_resume = ttk.Label(c, font=("", 12, "bold"), wraplength=600, justify="left")
+            l_resume.pack(anchor="w", pady=(4, 6))
+            arbre = ttk.Treeview(c, columns=("du", "au", "n"), show="headings", height=8)
+            for col, titre, larg in (("du", "Du", 160), ("au", "Au", 160), ("n", "Jours", 70)):
+                arbre.heading(col, text=titre)
+                arbre.column(col, width=larg, anchor="e" if col == "n" else "w")
+            arbre.pack(anchor="w")
+            arbre.bind("<Double-1>", lambda e: aller())
+            ttk.Label(c, foreground="#555", text="Double-cliquez une période pour l'afficher au planning.").pack(anchor="w", pady=(2, 0))
+            etat = {}
+
+            def calculer():
+                b = bornes_verification(self.pl.jours)
+                etat["bornes"] = b
+                etat["periodes"] = periodes_sans_commande(self.pl.jours, *b) if b else []
+                arbre.delete(*arbre.get_children())
+                if not b:
+                    l_periode.config(text="Aucune commande au planning.")
+                    l_resume.config(text="", foreground="")
+                    return
+                l_periode.config(text=f"Période vérifiée : du {b[0]:%d/%m/%Y} au {b[1]:%d/%m/%Y} (dernier jour connu ; "
+                                      "12 derniers mois au plus).")
+                p = etat["periodes"]
+                n = sum(x[2] for x in p)
+                l_resume.config(foreground="#c00000" if p else "#1b7a3a", text=(
+                    f"{len(p)} période{'s' if len(p) > 1 else ''} sans commande ({n} jour{'s' if n > 1 else ''})" if p
+                    else "Aucun jour sans commande dans cette période."))
+                for i, (du, au, k) in enumerate(p):
+                    arbre.insert("", "end", iid=str(i), values=(f"{JOURS[du.weekday()][:3]}. {du:%d/%m/%Y}",
+                                                              f"{JOURS[au.weekday()][:3]}. {au:%d/%m/%Y}", k))
+
+            def aller():
+                sel = arbre.selection()
+                if sel:
+                    self.aller_au_mois(etat["periodes"][int(sel[0])][0])
+
+            calculer()
+            if MAIL_DISPONIBLE:
+                fm = ttk.LabelFrame(c, text=" Chercher dans la boîte mail ", padding=8)
+                fm.pack(fill="x", pady=(10, 0))
+                l_expl = ttk.Label(fm, wraplength=580, justify="left")
+                l_expl.pack(anchor="w")
+                bouton = ttk.Button(fm, text="Chercher les commandes manquantes")
+                bouton.pack(anchor="w", pady=(6, 0))
+                l_avance = ttk.Label(fm, foreground="#555")
+                l_avance.pack(anchor="w", pady=(4, 0))
+                texte = tk.Text(fm, height=12, width=78, wrap="word", relief="flat", background=fen.cget("background"),
+                                font="TkDefaultFont")
+                texte.pack(fill="x")
+                texte.config(state="disabled")
+
+                def expliquer():
+                    d = depuis_recherche(etat["periodes"], etat["bornes"])
+                    l_expl.config(text=f"Fouille tous les dossiers de la boîte (réception, archives, indésirables, corbeille… sauf "
+                                       f"envoyés et brouillons) depuis le {d:%d/%m/%Y}, sans tenir compte du dernier relevé. Les "
+                                       "bulletins trouvés et pas encore connus sont ajoutés au planning. Rien n'est modifié dans la boîte.")
+                expliquer()
+
+                def ecrire(t):
+                    texte.config(state="normal")
+                    texte.delete("1.0", "end")
+                    texte.insert("1.0", t)
+                    texte.config(state="disabled")
+
+                def lancer():
+                    pr = lire_prefs()
+                    adresse, protege = pr.get("mail_adresse", ""), pr.get("mail_mdp", "")
+                    exp = [e for e in pr.get("mail_expediteurs", []) if e]
+                    if not adresse or not protege or not exp:
+                        messagebox.showinfo("Commandes manquantes", "Réglez d'abord la boîte mail : Fichier › Commandes par mail… "
+                                                                    "(adresse, mot de passe, expéditeurs).", parent=fen)
+                        return
+                    bouton.config(state="disabled")
+                    ecrire("")
+                    depuis = depuis_recherche(etat["periodes"], etat["bornes"])
+                    avant = list(etat["periodes"])
+
+                    def avance(t):
+                        self.after(0, lambda: l_avance.config(text=t) if l_avance.winfo_exists() else None)
+
+                    def travail():
+                        import hashlib
+                        res, erreur = None, None
+                        try:
+                            connus = set()
+                            for f in _tous_les_pdf(dossier_commandes()):
+                                try:
+                                    with open(f, "rb") as fh:
+                                        connus.add(hashlib.md5(fh.read()).hexdigest())
+                                except OSError:
+                                    pass
+                            infos = {}
+                            pieces, rapport = rechercher_commandes(
+                                adresse, deproteger(protege), exp, depuis, connus,
+                                pr.get("mail_serveur") or MAIL_SERVEUR, int(pr.get("mail_port") or MAIL_PORT), infos=infos, avance=avance)
+                            avance("Vérification des PDF trouvés…")
+                            bons, ecartes, par = [], 0, {}
+                            for cle, nom, octets, dossier, nom_ok in pieces:
+                                if nom_ok or est_bulletin(octets):
+                                    bons.append((cle, nom, octets))
+                                    par[dossier] = par.get(dossier, 0) + 1
+                                else:
+                                    ecartes += 1
+                            recus = {}
+                            crees = ranger_pieces_mail(bons, infos=infos, recus=recus)
+                            res = (crees, rapport, ecartes, recus, par)
+                        except OSError as ex:
+                            erreur = str(ex)
+                        except Exception as ex:
+                            erreur = f"{type(ex).__name__} : {ex}"
+                        self.after(0, lambda: fini(res, erreur))
+
+                    def fini(res, erreur):
+                        if not fen.winfo_exists():
+                            return
+                        bouton.config(state="normal")
+                        l_avance.config(text="")
+                        if erreur:
+                            ecrire(f"Recherche impossible : {erreur}")
+                            return
+                        crees, rapport, ecartes, recus, par = res
+                        if recus:
+                            self.pl.recus_mail.update(recus)
+                        if crees:
+                            self.actualiser()
+                        calculer()
+                        expliquer()
+                        l = [f"Boîte fouillée : {len(rapport['dossiers'])} dossier(s), {rapport['examines']} message(s) depuis le "
+                             f"{depuis:%d/%m/%Y}" + (" (les plus anciens au-delà de la limite ne sont pas lus)" if rapport["limite"] else "") + "."]
+                        par = [f"« {d} » : {n}" for d, n in par.items()]
+                        l.append(f"{len(crees)} nouveau(x) bulletin(s) trouvé(s) et ajouté(s) au planning" + (f" ({', '.join(par)})" if par and crees else "") + ".")
+                        if rapport["deja"]:
+                            l.append(f"{rapport['deja']} bulletin(s) de la boîte déjà connus.")
+                        if ecartes:
+                            l.append(f"{ecartes} PDF des expéditeurs écarté(s) : ce ne sont pas des bulletins de commande.")
+                        if rapport["autres"]:
+                            l.append("Bulletins envoyés par d'autres adresses que vos expéditeurs : "
+                                     + ", ".join(f"{a} ({n})" for a, n in sorted(rapport["autres"].items(), key=lambda x: -x[1]))
+                                     + ". Ajoutez-les aux expéditeurs (Fichier › Commandes par mail…) pour les recevoir automatiquement.")
+                        p = etat["periodes"]
+                        if p:
+                            l.append(f"Encore {len(p)} période(s) sans commande : aucun bulletin dans la boîte pour ces jours. "
+                                     "Demandez-les, ou ajoutez les PDF à la main.")
+                        elif avant:
+                            l.append("Toutes les périodes sans commande sont maintenant couvertes.")
+                        ecrire("\n".join(l))
+                        if recus:
+                            self.fenetre_confirmations(list(recus))
+
+                    threading.Thread(target=travail, daemon=True).start()
+
+                bouton.config(command=lancer)
+            b = ttk.Frame(c, padding=(0, 10, 0, 0))
+            b.pack(fill="x")
+            ttk.Button(b, text="Fermer", command=fen.destroy).pack(side="right")
+            fen.bind("<Escape>", lambda e: fen.destroy())
 
         # ---- commandes reçues par mail ---------------------------------------------
         def _minuteur_mail(self):
