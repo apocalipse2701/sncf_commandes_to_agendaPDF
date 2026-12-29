@@ -7,6 +7,13 @@ Numéro de version : **MAJEUR.MINEUR.CORRECTIF**
 
 Chaque version existe pour le téléphone (`PlanningCommandes.apk` manuelle, `PlanningCommandes-mail.apk`, et depuis 2.9.0 `PlanningCommandes-lecture.apk` pour un proche) et pour Windows (`PlanningPDF.exe` manuelle, `PlanningPDF-mail.exe`). Le « numéro de fabrication » (N) est celui de GitHub ; chaque fabrication est gardée sur la page Releases (« Version X.Y.Z (fabrication N) »).
 
+## 2.20.1 — 29 décembre 2026
+
+**Descentes de nuit comptées comme couvertes (PC et Android)**
+- Le lendemain de la dernière nuit d'une série (descente de nuit, « DN » au planning) n'a pas de service sur le bulletin : il était compté « sans commande ».
+- Ces jours sont maintenant couverts dans Impôts (jours sans commande, « Vérifier que l'année est complète ») et dans « Commandes manquantes ». Ils ne comptent pas comme un jour travaillé de plus (la nuit compte le jour de sa prise de service).
+- Impôts affiche leur nombre (« descentes de nuit N ») ; le résumé copié aussi.
+
 ## 2.20.0 — 29 décembre 2026
 
 **Impôts : vérifier que le planning de l'année est complet (PC et Android)**

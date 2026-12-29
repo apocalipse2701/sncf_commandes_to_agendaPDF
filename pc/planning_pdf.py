@@ -1269,9 +1269,9 @@ def bornes_verification(jours, aujourdhui=None):
 
 def periodes_sans_commande(jours, du, au):
     """Périodes de jours consécutifs sans aucun service entre du et au : [(début, fin, nombre de jours)]."""
-    res, debut, d = [], None, du
+    res, debut, d, dn = [], None, du, avec_dn(jours)
     while d <= au:
-        vide = not jours.get(d)
+        vide = not dn.get(d)                   # descente de nuit (lendemain de la dernière nuit) : couverte
         if vide and debut is None:
             debut = d
         if not vide and debut is not None:
@@ -2779,13 +2779,14 @@ def recap_annee(jours, annee, greves=(), choix=None, jusqu_au=None):
     """Jours travaillés de l'année (hors grève ; un jour compte une fois ; une nuit le jour de sa prise de service),
     par mois, avec grève, repos, jours sans commande, dimanches, fériés, nuits, et le détail par code."""
     fin = jusqu_au if jusqu_au and jusqu_au.year == annee else dt.date(annee, 12, 31)
-    mois = [{"travailles": 0, "greve": 0, "repos": 0, "sansCommande": 0, "dimanches": 0, "feries": 0, "nuits": 0} for _ in range(12)]
-    codes, dates = {}, []
+    mois = [{"travailles": 0, "greve": 0, "repos": 0, "sansCommande": 0, "descentes": 0, "dimanches": 0, "feries": 0, "nuits": 0}
+            for _ in range(12)]
+    codes, dates, dn = {}, [], avec_dn(jours)
     d = dt.date(annee, 1, 1)
     while d <= fin:
         m, services = mois[d.month - 1], jours.get(d) or []
         if not services:
-            m["sansCommande"] += 1
+            m["descentes" if dn.get(d) else "sansCommande"] += 1     # lendemain de la dernière nuit : couvert
         else:
             if any(code_affiche(sv["code"]).upper() in CODES_REPOS for sv in services if sv.get("code")):
                 m["repos"] += 1
@@ -2813,7 +2814,7 @@ def recap_annee(jours, annee, greves=(), choix=None, jusqu_au=None):
         d += dt.timedelta(days=1)
     tot = lambda k: sum(x[k] for x in mois)
     return {"annee": annee, "fin": fin, "mois": mois, "dates": dates, "travailles": tot("travailles"), "greve": tot("greve"),
-            "repos": tot("repos"), "sansCommande": tot("sansCommande"), "dimanches": tot("dimanches"), "feries": tot("feries"),
+            "repos": tot("repos"), "sansCommande": tot("sansCommande"), "descentes": tot("descentes"), "dimanches": tot("dimanches"), "feries": tot("feries"),
             "nuits": tot("nuits"), "codes": sorted(codes.values(), key=lambda x: (-x["jours"], x["code"]))}
 
 
@@ -6112,7 +6113,8 @@ def lancer_interface():
                 l_annee.config(text=str(a))
                 l_total.config(text=f"{r['travailles']} jour{'s' if r['travailles'] > 1 else ''} travaillé{'s' if r['travailles'] > 1 else ''}")
                 l_sous.config(text=(f"Du 1er janvier au {r['fin']:%d/%m/%Y}" if r["fin"] < dt.date(a, 12, 31) else f"Année {a} complète")
-                              + f" · grève {r['greve']} j · dimanches {r['dimanches']} · fériés {r['feries']} · nuits {r['nuits']}")
+                              + f" · grève {r['greve']} j · dimanches {r['dimanches']} · fériés {r['feries']} · nuits {r['nuits']}"
+                              + (f" · descentes de nuit {r['descentes']}" if r["descentes"] else ""))
                 if r["sansCommande"]:
                     l_couv.config(foreground="#c00000", text=f"{r['sansCommande']} jour(s) sans commande dans la période : ajoutez les "
                                                              "bulletins manquants pour un total juste (« Vérifier que l'année est complète… »).")
@@ -6160,7 +6162,8 @@ def lancer_interface():
                 l = [f"Jours travaillés {a} : {r['travailles']}" + (f" (au {r['fin']:%d/%m/%Y})" if r["fin"] < dt.date(a, 12, 31) else "")]
                 l += [f"  {MOIS_LONG[i].capitalize()} : {m['travailles']}" + (f" (grève : {m['greve']})" if m["greve"] else "")
                       for i, m in enumerate(r["mois"])]
-                l.append(f"Grève : {r['greve']} j · repos et congés : {r['repos']} j · sans commande : {r['sansCommande']} j")
+                l.append(f"Grève : {r['greve']} j · repos et congés : {r['repos']} j · descentes de nuit : {r['descentes']} j · "
+                         f"sans commande : {r['sansCommande']} j")
                 l.append(f"Dont dimanches : {r['dimanches']} · fériés : {r['feries']} · nuits : {r['nuits']}")
                 l.append("Codes comptés : " + (", ".join(f"{x['code']} ({x['jours']})" for x in r["codes"] if x["compte"]) or "aucun"))
                 k, reg = etat["k"], reg_km()
