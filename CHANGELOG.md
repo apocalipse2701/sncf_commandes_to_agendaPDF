@@ -7,6 +7,17 @@ Numéro de version : **MAJEUR.MINEUR.CORRECTIF**
 
 Chaque version existe pour le téléphone (`PlanningCommandes.apk` manuelle, `PlanningCommandes-mail.apk`, et depuis 2.9.0 `PlanningCommandes-lecture.apk` pour un proche) et pour Windows (`PlanningPDF.exe` manuelle, `PlanningPDF-mail.exe`). Le « numéro de fabrication » (N) est celui de GitHub ; chaque fabrication est gardée sur la page Releases (« Version X.Y.Z (fabrication N) »).
 
+## 2.17.0 — 29 décembre 2026
+
+**Impôts : kilomètres domicile – travail de l'année (PC et Android)**
+- Dans la section Impôts (téléphone : Réglages › Impôts ; PC : menu **Impôts › Jours travaillés et kilomètres…**).
+- Vous indiquez votre **gare d'attache** et la distance entre votre domicile et cette gare (un trajet).
+- L'application double cette distance (aller-retour) : c'est le nombre de km d'un jour travaillé (PS / FS, hors repos et grève).
+- Total de l'année = jours travaillés × km d'une journée, avec une colonne **Km** dans le tableau par mois.
+- **Détail par jour** : les km de chaque jour, modifiables à la main (vide = calcul automatique).
+- Le résumé copié et l'export CSV (colonne Km aller-retour) les reprennent. Même calcul sur le PC et le téléphone.
+- Rappel : aux impôts, la distance est limitée à 40 km par trajet, sauf justification.
+
 ## 2.16.0 — 28 décembre 2026
 
 **Nouvelle section Impôts : jours travaillés de l'année (PC et Android)**

@@ -2587,6 +2587,47 @@ def recap_annee(jours, annee, greves=(), choix=None, jusqu_au=None):
 
 
 # ---------------------------------------------------------------------------
+#  Impôts : kilomètres domicile – travail (même calcul que recapKm du mobile)
+#  reg = {"gare": nom, "aller": km domicile → gare d'attache, "jour": {"AAAA-MM-JJ": km saisi}} ;
+#  chaque jour travaillé vaut 2 × aller (aller-retour), « jour » remplace la valeur d'un jour.
+# ---------------------------------------------------------------------------
+def km_nombre(v):
+    try:
+        n = float(str("" if v is None else v).replace(",", ".").strip())
+    except ValueError:
+        return None
+    return n if n >= 0 and n == n and n != float("inf") else None
+
+
+def _arrondi_km(n):
+    return math.floor(n * 10 + 0.5) / 10
+
+
+def recap_km(jours, r, choix=None, reg=None):
+    forces = (reg or {}).get("jour") or {}
+    aller = km_nombre((reg or {}).get("aller"))
+    par_jour = None if aller is None else _arrondi_km(2 * aller)
+    mois, detail = [0.0] * 12, []
+    for d in r["dates"]:
+        k = d.isoformat()
+        force = k in forces and km_nombre(forces[k]) is not None
+        km = _arrondi_km(km_nombre(forces[k])) if force else par_jour
+        if km is not None:
+            mois[d.month - 1] += km
+        detail.append({"date": d, "km": km, "force": force,
+                       "services": [sv for sv in (jours.get(d) or []) if service_compte(sv, choix)]})
+    return {"aller": aller, "parJour": par_jour, "total": _arrondi_km(sum(mois)), "mois": [_arrondi_km(x) for x in mois],
+            "detail": detail, "forces": sum(1 for x in detail if x["force"]), "sansKm": sum(1 for x in detail if x["km"] is None)}
+
+
+def fmt_km(n):
+    r = _arrondi_km(n)
+    e = int(r)
+    d = int(round(abs(r - e) * 10))
+    return f"{e:,}".replace(",", "\u202f") + (f",{d}" if d else "")
+
+
+# ---------------------------------------------------------------------------
 #  Changements entre deux commandes
 # ---------------------------------------------------------------------------
 _R_PLAGES = re.compile(r"(\d{1,2}:\d{2})\s*[–-]\s*(\d{1,2}:\d{2})")
@@ -4536,7 +4577,7 @@ def lancer_interface():
             barre.add_cascade(label="Affichage", menu=affichage)
 
             impots = tk.Menu(barre, tearoff=False)
-            impots.add_command(label="Jours travaillés…", command=self.fenetre_impots)
+            impots.add_command(label="Jours travaillés et kilomètres…", command=self.fenetre_impots)
             barre.add_cascade(label="Impôts", menu=impots)
 
             aide = tk.Menu(barre, tearoff=False)
@@ -5417,7 +5458,7 @@ def lancer_interface():
             """Jours travaillés de l'année (base des frais réels) : total, par mois, codes comptés (modifiables),
             copie du résumé et export des jours (CSV)."""
             fen = tk.Toplevel(self)
-            fen.title("Impôts : jours travaillés")
+            fen.title("Impôts : jours et kilomètres")
             fen.transient(self)
             c = ttk.Frame(fen, padding=14)
             c.pack(fill="both", expand=True)
@@ -5436,20 +5477,146 @@ def lancer_interface():
             l_couv.pack(anchor="w", pady=(4, 8))
             corps = ttk.Frame(c)
             corps.pack(fill="both", expand=True)
-            arbre = ttk.Treeview(corps, columns=("m", "t", "g", "r", "s"), show="headings", height=13)
-            for col, titre, larg in (("m", "Mois", 110), ("t", "Travaillés", 90), ("g", "Grève", 60), ("r", "Repos", 60),
-                                     ("s", "Sans commande", 120)):
+            arbre = ttk.Treeview(corps, columns=("m", "t", "k", "g", "r", "s"), show="headings", height=13)
+            for col, titre, larg in (("m", "Mois", 100), ("t", "Travaillés", 80), ("k", "Km", 70), ("g", "Grève", 55), ("r", "Repos", 55),
+                                     ("s", "Sans commande", 110)):
                 arbre.heading(col, text=titre)
                 arbre.column(col, width=larg, anchor="w" if col == "m" else "e")
-            arbre.grid(row=0, column=0, sticky="n")
+            arbre.grid(row=0, column=0, sticky="nw")
             fc = ttk.LabelFrame(corps, text=" Codes comptés ", padding=8)
-            fc.grid(row=0, column=1, sticky="nw", padx=(14, 0))
+            fc.grid(row=0, column=1, rowspan=2, sticky="nw", padx=(14, 0))
             ttk.Label(fc, wraplength=300, foreground="#555", justify="left", text=(
                 "Par défaut, un jour compte s'il a un service avec prise et fin de service (PS / FS), hors repos et hors "
                 "grève. Cochez ou décochez un code pour le compter ou non. Un jour ne compte qu'une fois.")).pack(anchor="w")
             liste = ttk.Frame(fc)
             liste.pack(fill="x", pady=(6, 0))
             etat = {}
+            # ---- kilomètres domicile – travail
+            fk = ttk.LabelFrame(corps, text=" Kilomètres domicile – travail ", padding=8)
+            fk.grid(row=1, column=0, sticky="nwe", pady=(10, 0))
+            corps.rowconfigure(1, weight=1)
+            ttk.Label(fk, text="Gare d'attache :").grid(row=0, column=0, sticky="w")
+            v_gare = tk.StringVar()
+            e_gare = ttk.Entry(fk, textvariable=v_gare, width=24)
+            e_gare.grid(row=0, column=1, sticky="w", padx=(6, 0))
+            ttk.Label(fk, text="Km domicile – gare d'attache (un trajet) :").grid(row=1, column=0, sticky="w", pady=(4, 0))
+            v_aller = tk.StringVar()
+            e_aller = ttk.Entry(fk, textvariable=v_aller, width=10)
+            e_aller.grid(row=1, column=1, sticky="w", padx=(6, 0), pady=(4, 0))
+            l_regle = ttk.Label(fk, foreground="#555", wraplength=500, justify="left")
+            l_regle.grid(row=2, column=0, columnspan=3, sticky="w", pady=(6, 4))
+            l_km = ttk.Label(fk, font=("", 15, "bold"))
+            l_km.grid(row=3, column=0, columnspan=3, sticky="w")
+            l_km_info = ttk.Label(fk, foreground="#555", wraplength=500)
+            l_km_info.grid(row=4, column=0, columnspan=3, sticky="w")
+            ttk.Button(fk, text="Détail par jour…", command=lambda: detail_jours()).grid(row=5, column=0, sticky="w", pady=(8, 0))
+
+            def reg_km():
+                k = lire_prefs().get("impots_km") or {}
+                return {"gare": k.get("gare") or "", "aller": k.get("aller", ""), "jour": dict(k.get("jour") or {})}
+
+            def maj_km(f, rendre=True):
+                k = reg_km()
+                f(k)
+                ecrire_pref("impots_km", k)
+                if rendre:
+                    remplir()
+
+            def valider_gare(_e=None):
+                if v_gare.get().strip() != reg_km()["gare"]:
+                    maj_km(lambda r: r.__setitem__("gare", v_gare.get().strip()), False)
+
+            def valider_aller(_e=None):
+                t = v_aller.get().strip()
+                n = "" if t == "" else km_nombre(t)
+                if n is None:
+                    messagebox.showwarning("Kilomètres", "Indiquez un nombre de km (ex. 23 ou 23,5).", parent=fen)
+                    return
+                if n != reg_km()["aller"]:
+                    maj_km(lambda r: r.__setitem__("aller", n))
+
+            e_gare.bind("<FocusOut>", valider_gare)
+            e_gare.bind("<Return>", valider_gare)
+            e_aller.bind("<FocusOut>", valider_aller)
+            e_aller.bind("<Return>", valider_aller)
+
+            def detail_jours():
+                d = tk.Toplevel(fen)
+                d.title(f"Kilomètres par jour {v_annee.get()}")
+                d.transient(fen)
+                g = ttk.Frame(d, padding=10)
+                g.pack(fill="both", expand=True)
+                ttk.Label(g, foreground="#555", text="Double-cliquez un jour pour changer ses km (vide = calcul automatique).").pack(anchor="w")
+                t = ttk.Treeview(g, columns=("d", "s", "k", "m"), show="headings", height=22)
+                for col, titre, larg in (("d", "Date", 110), ("s", "Services", 320), ("k", "Km A/R", 70), ("m", "", 90)):
+                    t.heading(col, text=titre)
+                    t.column(col, width=larg, anchor="e" if col == "k" else "w")
+                sb = ttk.Scrollbar(g, orient="vertical", command=t.yview)
+                t.configure(yscrollcommand=sb.set)
+                t.pack(side="left", fill="both", expand=True)
+                sb.pack(side="left", fill="y")
+
+                def charger():
+                    t.delete(*t.get_children())
+                    for x in etat["k"]["detail"]:
+                        svc = " + ".join(nom_affiche(sv) + (f" ({sv['intitule']})" if sv.get("intitule") else "") for sv in x["services"])
+                        t.insert("", "end", iid=x["date"].isoformat(), values=(
+                            f"{JOURS[x['date'].weekday()][:3].capitalize()} {x['date']:%d/%m}", svc,
+                            "—" if x["km"] is None else fmt_km(x["km"]), "à la main" if x["force"] else ""))
+
+                def editer(_e=None):
+                    sel = t.selection()
+                    if not sel:
+                        return
+                    k_ = sel[0]
+                    x = next(y for y in etat["k"]["detail"] if y["date"].isoformat() == k_)
+                    auto = etat["k"]["parJour"]
+                    v = simpledialog.askstring("Kilomètres", f"Km aller-retour le {x['date']:%d/%m/%Y}\n(vide = calcul automatique"
+                                               + (f" : {fmt_km(auto)} km" if auto is not None else "") + ") :",
+                                               parent=d, initialvalue=fmt_km(x["km"]).replace("\u202f", "") if x["force"] else "")
+                    if v is None:
+                        return
+                    v = v.strip()
+                    if v:
+                        n = km_nombre(v)
+                        if n is None:
+                            messagebox.showwarning("Kilomètres", "Indiquez un nombre de km.", parent=d)
+                            return
+                        maj_km(lambda r: r["jour"].__setitem__(k_, n))
+                    else:
+                        maj_km(lambda r: r["jour"].pop(k_, None))
+                    charger()
+                    if t.exists(k_):
+                        t.selection_set(k_)
+                        t.see(k_)
+
+                t.bind("<Double-1>", editer)
+                t.bind("<Return>", editer)
+                d.bind("<Escape>", lambda e: d.destroy())
+                charger()
+
+            def remplir_km(r):
+                reg = reg_km()
+                k = recap_km(self.pl.jours, r, choix(), reg)
+                etat["k"] = k
+                if fen.focus_get() is not e_gare:
+                    v_gare.set(reg["gare"])
+                if fen.focus_get() is not e_aller:
+                    v_aller.set("" if reg["aller"] in ("", None) else fmt_km(km_nombre(reg["aller"]) or 0).replace("\u202f", ""))
+                if k["parJour"] is None:
+                    l_regle.config(text="Indiquez la distance entre votre domicile et votre gare d'attache : chaque jour travaillé "
+                                        "compte l'aller et le retour.")
+                else:
+                    l_regle.config(text=f"{fmt_km(k['aller'])} km × 2 (aller-retour) = {fmt_km(k['parJour'])} km par jour travaillé."
+                                   + (" Aux impôts, la distance est limitée à 40 km par trajet, sauf justification." if k["aller"] > 40 else ""))
+                vide = k["parJour"] is None and not k["forces"]
+                l_km.config(text="" if vide else f"{fmt_km(k['total'])} km")
+                n = r["travailles"]
+                l_km_info.config(text="" if vide else f"{n} jour{'s' if n > 1 else ''} travaillé{'s' if n > 1 else ''}"
+                                 + (f" × {fmt_km(k['parJour'])} km" if k["parJour"] is not None else "")
+                                 + (f" · {k['forces']} jour(s) modifié(s) à la main" if k["forces"] else "")
+                                 + (f" · {k['sansKm']} sans km" if k["sansKm"] else ""))
+                return k
 
             def choix():
                 return dict(lire_prefs().get("impots_codes") or {})
@@ -5470,11 +5637,13 @@ def lancer_interface():
                                                              "bulletins manquants pour un total juste.")
                 else:
                     l_couv.config(foreground="#1b7a3a", text="Tous les jours de la période ont une commande.")
+                k = remplir_km(r)
                 arbre.delete(*arbre.get_children())
                 for i, m in enumerate(r["mois"]):
-                    arbre.insert("", "end", values=(MOIS_LONG[i].capitalize(), m["travailles"], m["greve"] or "", m["repos"],
-                                                    m["sansCommande"] or ""))
-                arbre.insert("", "end", values=("Total", r["travailles"], r["greve"], r["repos"], r["sansCommande"]), tags=("total",))
+                    arbre.insert("", "end", values=(MOIS_LONG[i].capitalize(), m["travailles"], fmt_km(k["mois"][i]) if k["mois"][i] else "",
+                                                    m["greve"] or "", m["repos"], m["sansCommande"] or ""))
+                arbre.insert("", "end", values=("Total", r["travailles"], fmt_km(k["total"]), r["greve"], r["repos"], r["sansCommande"]),
+                             tags=("total",))
                 arbre.tag_configure("total", font=("", 10, "bold"))
                 for w in liste.winfo_children():
                     w.destroy()
@@ -5513,6 +5682,15 @@ def lancer_interface():
                 l.append(f"Grève : {r['greve']} j · repos et congés : {r['repos']} j · sans commande : {r['sansCommande']} j")
                 l.append(f"Dont dimanches : {r['dimanches']} · fériés : {r['feries']} · nuits : {r['nuits']}")
                 l.append("Codes comptés : " + (", ".join(f"{x['code']} ({x['jours']})" for x in r["codes"] if x["compte"]) or "aucun"))
+                k, reg = etat["k"], reg_km()
+                if k["parJour"] is not None or k["forces"]:
+                    l.append(f"Kilomètres domicile – travail {a} : {fmt_km(k['total'])} km")
+                    if k["parJour"] is not None:
+                        l.append(f"  Domicile → gare d'attache{' (' + reg['gare'] + ')' if reg['gare'] else ''} : {fmt_km(k['aller'])} km, "
+                                 f"soit {fmt_km(k['parJour'])} km aller-retour par jour travaillé")
+                    l += [f"  {MOIS_LONG[i].capitalize()} : {fmt_km(x)} km" for i, x in enumerate(k["mois"]) if x]
+                    if k["forces"]:
+                        l.append(f"  Jours aux km modifiés à la main : {k['forces']}")
                 return "\n".join(l)
 
             def copier():
@@ -5522,18 +5700,22 @@ def lancer_interface():
 
             def csv_jours():
                 a, r = v_annee.get(), etat["r"]
-                ch = filedialog.asksaveasfilename(parent=fen, title="Exporter les jours", initialfile=f"Jours travaillés {a}.csv",
+                ch = filedialog.asksaveasfilename(parent=fen, title="Exporter les jours", initialfile=f"Jours travaillés et km {a}.csv",
                                                   defaultextension=".csv", filetypes=[("CSV", "*.csv")])
                 if not ch:
                     return
                 comptes = set(r["dates"])
-                lignes = ["Date;Jour;Services;Compté"]
+                par_date = {x["date"]: x for x in etat["k"]["detail"]}
+                lignes = ["Date;Jour;Services;Compté;Km aller-retour;Remarque"]
                 d = dt.date(a, 1, 1)
                 while d <= r["fin"]:
                     sv = self.pl.jours.get(d) or []
-                    txt = " + ".join(nom_affiche(x) + (f" {horaire_court(x)}" if horaire_court(x) else "") for x in sv)
+                    txt = " + ".join(nom_affiche(x) + (f" {horaire_court(x)}" if horaire_court(x) else "") for x in sv).replace(";", ",")
+                    x = par_date.get(d)
+                    km = "" if not x or x["km"] is None else fmt_km(x["km"]).replace("\u202f", "")
+                    lieu = "à la main" if x and x["force"] else ""
                     lignes.append(f"{d:%d/%m/%Y};{JOURS[d.weekday()].capitalize()};{txt}{' (grève)' if d in self.pl.greves else ''};"
-                                  f"{'oui' if d in comptes else 'non'}")
+                                  f"{'oui' if d in comptes else 'non'};{km};{lieu}")
                     d += dt.timedelta(days=1)
                 with open(ch, "w", encoding="utf-8-sig", newline="") as f:
                     f.write("\r\n".join(lignes))
@@ -5544,8 +5726,9 @@ def lancer_interface():
             ttk.Button(b, text="Copier le résumé", command=copier).pack(side="left")
             ttk.Button(b, text="Exporter les jours (CSV)…", command=csv_jours).pack(side="left", padx=6)
             ttk.Button(b, text="Fermer", command=fen.destroy).pack(side="right")
-            ttk.Label(c, foreground="#555", text="Base pour les frais réels (trajets domicile – travail) : à vérifier avant la "
-                                                  "déclaration.").pack(anchor="w", pady=(6, 0))
+            ttk.Label(c, foreground="#555", wraplength=660, justify="left", text=(
+                "Base pour les frais réels (trajets domicile – travail) : à vérifier avant la déclaration. Aux impôts, la distance "
+                "retenue est limitée à 40 km par trajet aller, sauf circonstances particulières à justifier.")).pack(anchor="w", pady=(6, 0))
             fen.bind("<Escape>", lambda e: fen.destroy())
             remplir()
 
