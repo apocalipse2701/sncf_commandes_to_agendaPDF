@@ -7,6 +7,10 @@ Numéro de version : **MAJEUR.MINEUR.CORRECTIF**
 
 Chaque version existe pour le téléphone (`PlanningCommandes.apk` manuelle, `PlanningCommandes-mail.apk`, et depuis 2.9.0 `PlanningCommandes-lecture.apk` pour un proche) et pour Windows (`PlanningPDF.exe` manuelle, `PlanningPDF-mail.exe`). Le « numéro de fabrication » (N) est celui de GitHub ; chaque fabrication est gardée sur la page Releases (« Version X.Y.Z (fabrication N) »).
 
+## 2.25.1 — 29 décembre 2026
+
+**Confidentialité** : les deux derniers exemples de codes encore tirés d'un vrai planning (dans un message du téléphone, un commentaire du programme PC et ce journal) sont remplacés par les codes fictifs (VAL002, S-VAL). Rien d'autre ne change.
+
 ## 2.25.0 — 29 décembre 2026
 
 **Lecture de la fiche de paie (PC et téléphone)** : Impôts › 3. Frais réels ou 10 % ? › « Lire une fiche de paie (PDF)… ».
@@ -376,13 +380,13 @@ Les sections 1 et 2 n'apparaissent que si la simulation est remplie (salaire). L
 ## 2.8.4 — 27 octobre 2026
 
 **Application Android : vos codes protégés (correction)**
-- Une copie du planning faite par un programme PC sans vos codes (exe lancé hors de son dossier, voir 2.8.3) remplaçait les codes du téléphone par les codes d'exemple : le planning affichait `GIV002` au lieu de son nom. Une copie qui ne contient que les codes d'exemple ne remplace plus vos codes.
+- Une copie du planning faite par un programme PC sans vos codes (exe lancé hors de son dossier, voir 2.8.3) remplaçait les codes du téléphone par les codes d'exemple : le planning affichait `VAL002` au lieu de son nom. Une copie qui ne contient que les codes d'exemple ne remplace plus vos codes.
 - Réglages › Codes et couleurs : si le téléphone n'a que les codes d'exemple, un avis le dit et explique comment importer les vôtres (« Importer un codes.txt », ou copie envoyée par le PC). Le menu l'indique aussi.
 
 ## 2.8.3 — 27 octobre 2026
 
 **Programme PC : noms des codes perdus quand l'exe est lancé ailleurs (correction)**
-- Un exe téléchargé et lancé depuis « Téléchargements » ne trouvait pas `codes.txt` (resté dans le dossier PlanningPDF) : le planning affichait les codes bruts (`GIV002`) au lieu de leurs noms.
+- Un exe téléchargé et lancé depuis « Téléchargements » ne trouvait pas `codes.txt` (resté dans le dossier PlanningPDF) : le planning affichait les codes bruts (`VAL002`) au lieu de leurs noms.
 - Le programme retient maintenant son dossier habituel (celui où se trouve votre `codes.txt`) et s'en sert même lancé ailleurs : codes, dossier « commande », polices.
 - Si aucun dossier n'est encore connu, il demande une fois où il se trouve.
 - La page de téléchargement rappelle de placer l'exe dans le dossier PlanningPDF.

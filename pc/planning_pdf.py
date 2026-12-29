@@ -4114,7 +4114,7 @@ def lancer_interface():
 
         def _verifier_dossier_programme(self):
             """Exe lancé hors du dossier PlanningPDF (ex. téléchargé dans « Téléchargements ») : sans codes.txt à côté,
-            les noms affichés seraient les codes bruts (GIV002…). On propose d'indiquer le dossier habituel (une fois)."""
+            les noms affichés seraient les codes bruts (VAL002…). On propose d'indiquer le dossier habituel (une fois)."""
             if not getattr(sys, "frozen", False) or dossier_programme() != APP_DIR:
                 return
             if not _codes_par_defaut(os.path.join(APP_DIR, FICHIER_CODES)) or lire_prefs().get("dossier_programme_refus") == APP_DIR:
