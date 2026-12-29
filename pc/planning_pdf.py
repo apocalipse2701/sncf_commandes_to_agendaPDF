@@ -2996,6 +2996,312 @@ def simuler_frais_reels(o):
 
 
 # ---------------------------------------------------------------------------
+#  Impôts : contenu du rapport PDF pour le comptable (même contenu que rapportImpots du mobile)
+# ---------------------------------------------------------------------------
+def nb_pdf(n):
+    r = math.floor(n * 10 + 0.5) / 10 if n >= 0 else -math.floor(-n * 10 + 0.5) / 10
+    e = int(r)
+    d = int(round(abs(r - e) * 10))
+    return f"{e:,}".replace(",", " ") + (f",{d}" if d else "")
+
+
+def eur_pdf(n):
+    return nb_pdf(n) + " €"
+
+
+def _virgule(v):
+    return str(v).replace(".", ",")
+
+
+def _nombre(v, defaut=0.0):
+    try:
+        return float(str(v if v is not None else "").replace(",", "."))
+    except ValueError:
+        return defaut
+
+
+def rapport_impots(jours, r, k, o):
+    """Blocs du rapport : {t: titre|meta|encadre|section|kv|tableau|texte, …}. o : voir rapportImpots (modele.js)."""
+    noms = o.get("noms") or {}
+
+    def nom_s(sv):
+        return noms.get(str(sv.get("code") or "").upper()) or nom_affiche(sv)
+    km, sim, x, fin = o.get("km") or {}, o.get("sim") or {}, o.get("x"), r["fin"]
+    annee = o["annee"]
+    complete = fin >= dt.date(annee, 12, 31)
+    cv = int(_nombre(sim.get("cv"), 5) or 5)
+    cv_txt = {3: "3 CV et moins", 7: "7 CV et plus"}.get(cv, f"{cv} CV")
+    B = [{"t": "titre", "texte": f"Frais professionnels — revenus {annee}"}]
+    meta = [f"Agent : {o['agent']}" if o.get("agent") else "",
+            f"Période : du 01/01/{annee} au {fin:%d/%m/%Y}" + ("" if complete else " (année en cours)"),
+            f"Édité le {o['edition']:%d/%m/%Y} avec Planning Commandes {o.get('version') or ''}".strip()]
+    B.append({"t": "meta", "lignes": [m for m in meta if m]})
+    n = r["travailles"]
+    enc = [f"{n} jour{'s' if n > 1 else ''} travaillé{'s' if n > 1 else ''}"]
+    if k["parJour"] is not None or k["forces"]:
+        enc.append(f"{nb_pdf(o['kmRetenus'])} km domicile – travail retenus")
+    if x:
+        enc.append(f"Frais réels : {eur_pdf(x['frais'])} — plus avantageux que l'abattement de 10 % ({eur_pdf(x['abattement'])})" if x["avantageux"]
+                   else f"Frais réels : {eur_pdf(x['frais'])} — l'abattement de 10 % ({eur_pdf(x['abattement'])}) reste plus avantageux")
+    sc = r["sansCommande"]
+    if sc:
+        enc.append(f"Attention : {sc} jour{'s' if sc > 1 else ''} sans commande dans la période")
+    B.append({"t": "encadre", "lignes": enc, "alerte": bool(sc)})
+    B.append({"t": "section", "texte": "1. Frais réels"})
+    if x:
+        nb_r, prix = _nombre(o.get("nbRepas")), _nombre(sim.get("prixRepas"))
+        B.append({"t": "kv", "lignes": [
+            [f"Trajets domicile – travail : {nb_pdf(o['kmRetenus'])} km, barème {cv_txt}" + (" électrique (+20 %)" if sim.get("electrique") else ""),
+             eur_pdf(x["fraisKm"])],
+            [("Repas : " + nb_pdf(nb_r) + " × (" + _virgule("%.2f" % prix) + " € − " + _virgule("%.2f" % FISC["repas_domicile"]) + " €)")
+             if prix else "Repas : non déclarés",
+             eur_pdf(x["fraisRepas"])],
+            ["Autres frais justifiés (péages, parking…)", eur_pdf(x["autres"])],
+            ["Total des frais réels (case « frais réels »)", eur_pdf(x["frais"]), "gras"],
+            ["Allocations exonérées à ajouter au salaire", eur_pdf(x["allocations"])]]})
+        B.append({"t": "section", "texte": "2. Comparaison avec l'abattement de 10 % (estimation)"})
+        p_ = _nombre(sim.get("parts") or 1, 1) or 1
+        parts = _virgule(int(p_) if p_ == int(p_) else p_)
+        B.append({"t": "kv", "lignes": [
+            ["Salaire net imposable de l'année", eur_pdf(x["salaire"])],
+            ["Abattement automatique de 10 %", eur_pdf(x["abattement"])],
+            ["Revenu imposable avec l'abattement de 10 %", eur_pdf(x["imposableForfait"])],
+            ["Revenu imposable aux frais réels (salaire + allocations − frais)", eur_pdf(x["imposableReel"])],
+            [f"Impôt estimé avec l'abattement ({parts} part{'s' if p_ > 1 else ''})", eur_pdf(x["impotForfait"])],
+            ["Impôt estimé aux frais réels", eur_pdf(x["impotReel"])],
+            ["Économie estimée aux frais réels" if x["gain"] >= 0 else "Surcoût estimé aux frais réels", eur_pdf(abs(x["gain"])), "gras"]]})
+    else:
+        B.append({"t": "texte", "texte": "Simulation non renseignée (salaire net imposable manquant dans l'application) : seuls les jours et les "
+                                         "kilomètres sont donnés ci-dessous."})
+        if k["parJour"] is not None or k["forces"]:
+            B.append({"t": "kv", "lignes": [[f"Frais kilométriques au barème {cv_txt}", eur_pdf(bareme_km(o["kmRetenus"], cv, bool(sim.get("electrique"))))]]})
+    B.append({"t": "section", "texte": f"{3 if x else 2}. Trajets domicile – travail"})
+    kv = []
+    if km.get("domicile"):
+        kv.append(["Domicile", km["domicile"]])
+    if km.get("gare"):
+        kv.append(["Gare d'attache", km["gare"]])
+    if k["parJour"] is not None:
+        kv.append(["Distance domicile – gare d'attache (un trajet)", nb_pdf(k["aller"]) + " km"])
+        kv.append(["Aller-retour par jour travaillé", nb_pdf(k["parJour"]) + " km"])
+    else:
+        kv.append(["Distance domicile – gare d'attache", "non renseignée"])
+    kv.append(["Jours travaillés", str(n)])
+    if k["forces"]:
+        kv.append(["Jours aux kilomètres saisis à la main (marqués *)", str(k["forces"])])
+    kv.append([f"Limite de {FISC['distance_max_aller']} km par trajet aller appliquée", "oui" if o.get("plafonner") else "non"])
+    kv.append(["Kilomètres retenus pour l'année", nb_pdf(o["kmRetenus"]) + " km", "gras"])
+    B.append({"t": "kv", "lignes": kv})
+    B.append({"t": "section", "texte": f"{4 if x else 3}. Jours travaillés par mois"})
+    lm = [[MOIS_LONG[i].capitalize(), str(m["travailles"]), nb_pdf(k["mois"][i]) if k["mois"][i] else "", str(m["greve"]) if m["greve"] else "",
+           str(m["descentes"]) if m["descentes"] else "", str(m["repos"]), str(m["sansCommande"]) if m["sansCommande"] else ""]
+          for i, m in enumerate(r["mois"])]
+    lm.append(["Total", str(n), nb_pdf(k["total"]), str(r["greve"]), str(r["descentes"]), str(r["repos"]), str(sc), "gras"])
+    B.append({"t": "tableau", "colonnes": [["Mois", 0.22, "g"], ["Jours", 0.12, "d"], ["Km", 0.14, "d"], ["Grève", 0.1, "d"],
+                                            ["Desc. nuit", 0.14, "d"], ["Repos", 0.12, "d"], ["Sans cde", 0.16, "d"]], "lignes": lm})
+    B.append({"t": "section", "texte": f"{5 if x else 4}. Détail des jours travaillés"})
+    B.append({"t": "tableau", "colonnes": [["Date", 0.14, "g"], ["Jour", 0.07, "g"], ["Service", 0.25, "g"], ["Horaires", 0.17, "g"],
+                                            ["Intitulé", 0.25, "g"], ["Km A/R", 0.12, "d"]],
+              "lignes": [[f"{d['date']:%d/%m/%Y}", JOURS[d["date"].weekday()].capitalize()[:3], " + ".join(nom_s(sv) for sv in d["services"]),
+                          " + ".join(h for h in (horaire_court(sv) for sv in d["services"]) if h),
+                          " + ".join(sv.get("intitule") or "" for sv in d["services"] if sv.get("intitule")),
+                          "—" if d["km"] is None else nb_pdf(d["km"]) + (" *" if d["force"] else "")] for d in k["detail"]]})
+    B.append({"t": "section", "texte": "Méthode et remarques"})
+    codes = ", ".join(f"{c['code']}" + (f" ({noms[c['code']]})" if noms.get(c["code"]) else "") + f" : {c['jours']} j"
+                      for c in r["codes"] if c["compte"])
+    for t in ["Jour travaillé : jour avec un service comportant une prise et une fin de service (PS / FS) selon les commandes SNCF, hors "
+              "repos, congés et grève ; un jour compte une seule fois ; une nuit compte le jour de sa prise de service, la descente de nuit "
+              "n'est pas un jour de plus.",
+              f"Codes de service comptés : {codes}." if codes else "",
+              f"Kilomètres : distance domicile – gare d'attache × 2 par jour travaillé"
+              + (f", limitée à {FISC['distance_max_aller']} km par trajet aller" if o.get("plafonner") else "")
+              + " ; jours marqués * : kilomètres saisis à la main.",
+              f"Barèmes utilisés : barème kilométrique et barème de l'impôt des revenus {FISC['revenus']} (derniers publiés). À vérifier "
+              "avec ceux de l'année déclarée.",
+              "Impôt estimé sans décote, réductions ni crédits d'impôt : simple comparaison, le calcul officiel fait foi." if x else "",
+              "Justificatifs à conserver 3 ans : commandes SNCF, fiches de paie, tickets de repas, péages et stationnement."]:
+        if t:
+            B.append({"t": "texte", "texte": t})
+    return B
+
+
+# Rapport PDF : mise en page commune avec le téléphone (app.js : mettreEnPage, pdfRapport) — A4, marges 48 pt, Helvetica.
+_R_WINANSI = re.compile("[^\x20-\x7E\xA0-\xFF€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]")
+COULEURS_PDF = {"accent": (0.11, 0.31, 0.56), "accentFond": (0.91, 0.94, 0.98), "alerte": (0.70, 0.15, 0.12), "alerteFond": (0.99, 0.93, 0.92),
+                "noir": (0.09, 0.13, 0.18), "fonce": (0.22, 0.26, 0.32), "gris": (0.38, 0.42, 0.48), "trait": (0.85, 0.87, 0.90),
+                "zebre": (0.965, 0.972, 0.982)}
+
+
+def pdf_txt(t):
+    t = re.sub("[\u202f\u00a0\u2009]", " ", str(t or "")).replace("\u2192", "->").replace("\u2212", "-")
+    return _R_WINANSI.sub("?", t)
+
+
+def mettre_en_page(B, largeur):
+    """Blocs → pages d'opérations {o: texte|rect|ligne, …} (y depuis le haut). Même algorithme que mettreEnPage (app.js)."""
+    W, H, M = 595.28, 841.89, 48
+    LG, BAS = W - 2 * M, H - 56
+    pages, etat = [[]], {"y": 56}
+
+    def op(o):
+        pages[-1].append(o)
+
+    def place(h):
+        if etat["y"] + h > BAS:
+            pages.append([])
+            etat["y"] = 56
+            return True
+        return False
+
+    def couper(t, g, taille, maxi):
+        l, c = [], ""
+        for m in pdf_txt(t).split(" "):
+            e = c + " " + m if c else m
+            if largeur(e, g, taille) <= maxi or not c:
+                c = e
+            else:
+                l.append(c)
+                c = m
+        if c:
+            l.append(c)
+        return l
+
+    def tronquer(t, g, taille, maxi):
+        t = pdf_txt(t)
+        if largeur(t, g, taille) <= maxi:
+            return t
+        while len(t) > 1 and largeur(t + "…", g, taille) > maxi:
+            t = t[:-1]
+        return t + "…"
+    for b in B:
+        y = etat["y"]
+        if b["t"] == "titre":
+            op({"o": "texte", "x": M, "y": y, "t": pdf_txt(b["texte"]), "g": 1, "s": 18, "c": "accent"})
+            etat["y"] += 28
+        elif b["t"] == "meta":
+            for l in b["lignes"]:
+                op({"o": "texte", "x": M, "y": etat["y"], "t": pdf_txt(l), "g": 0, "s": 9.5, "c": "gris"})
+                etat["y"] += 13
+            etat["y"] += 10
+        elif b["t"] == "encadre":
+            lignes = [{"l": couper(l, i == 0, 13 if i == 0 else 10.5, LG - 24), "g": i == 0, "s": 13 if i == 0 else 10.5}
+                      for i, l in enumerate(b["lignes"])]
+            h = 20 + sum(len(x["l"]) * (x["s"] + 4.5) for x in lignes)
+            place(h)
+            y = etat["y"]
+            op({"o": "rect", "x": M, "y": y, "w": LG, "h": h, "fond": "alerteFond" if b.get("alerte") else "accentFond",
+                "bord": "alerte" if b.get("alerte") else "accent"})
+            yy = y + 10
+            for x in lignes:
+                for l in x["l"]:
+                    op({"o": "texte", "x": M + 12, "y": yy, "t": l, "g": 1 if x["g"] else 0, "s": x["s"], "c": "noir" if x["g"] else "fonce"})
+                    yy += x["s"] + 4.5
+            etat["y"] += h + 14
+        elif b["t"] == "section":
+            place(16 + 18 + 30)
+            etat["y"] += 10
+            y = etat["y"]
+            op({"o": "texte", "x": M, "y": y, "t": pdf_txt(b["texte"]), "g": 1, "s": 12.5, "c": "accent"})
+            op({"o": "ligne", "x": M, "y": y + 17, "w": LG, "c": "accent"})
+            etat["y"] += 25
+        elif b["t"] == "kv":
+            for r in b["lignes"]:
+                g = 1 if len(r) > 2 and r[2] == "gras" else 0
+                val = pdf_txt(r[1])
+                wv = largeur(val, g, 10)
+                lab = couper(r[0], g, 10, LG - wv - 24)
+                h = 6 + len(lab) * 13
+                place(h)
+                y = etat["y"]
+                for i, l in enumerate(lab):
+                    op({"o": "texte", "x": M + 4, "y": y + 3 + i * 13, "t": l, "g": g, "s": 10, "c": "noir"})
+                op({"o": "texte", "x": M + LG - 4 - wv, "y": y + 3, "t": val, "g": g, "s": 10, "c": "noir"})
+                op({"o": "ligne", "x": M, "y": y + h, "w": LG, "c": "trait"})
+                etat["y"] += h
+            etat["y"] += 6
+        elif b["t"] == "tableau":
+            cols = [{"t": t, "w": f * LG, "a": a} for t, f, a in b["colonnes"]]
+            HL, HE = 13, 16
+
+            def entete():
+                y = etat["y"]
+                op({"o": "rect", "x": M, "y": y, "w": LG, "h": HE, "fond": "accentFond"})
+                x = M
+                for c in cols:
+                    t = tronquer(c["t"], 1, 8.5, c["w"] - 6)
+                    w = largeur(t, 1, 8.5)
+                    op({"o": "texte", "x": x + c["w"] - 3 - w if c["a"] == "d" else x + 3, "y": y + 4, "t": t, "g": 1, "s": 8.5, "c": "noir"})
+                    x += c["w"]
+                etat["y"] += HE
+            place(HE + HL)
+            entete()
+            for i, r in enumerate(b["lignes"]):
+                if place(HL):
+                    entete()
+                y = etat["y"]
+                g = 1 if len(r) > len(cols) and r[len(cols)] == "gras" else 0
+                if g:
+                    op({"o": "ligne", "x": M, "y": y, "w": LG, "c": "fonce"})
+                elif i % 2:
+                    op({"o": "rect", "x": M, "y": y, "w": LG, "h": HL, "fond": "zebre"})
+                x = M
+                for j, c in enumerate(cols):
+                    t = tronquer(r[j], g, 8.5, c["w"] - 6)
+                    w = largeur(t, g, 8.5)
+                    op({"o": "texte", "x": x + c["w"] - 3 - w if c["a"] == "d" else x + 3, "y": y + 3, "t": t, "g": g, "s": 8.5, "c": "noir"})
+                    x += c["w"]
+                etat["y"] += HL
+            etat["y"] += 10
+        elif b["t"] == "texte":
+            for l in couper(b["texte"], 0, 9.5, LG):
+                place(13)
+                op({"o": "texte", "x": M, "y": etat["y"], "t": l, "g": 0, "s": 9.5, "c": "fonce"})
+                etat["y"] += 13
+            etat["y"] += 5
+    return pages
+
+
+def dessiner_rapport(B, pied, chemin):
+    """Écrit le rapport PDF (reportlab, polices standard Helvetica)."""
+    try:
+        from reportlab.pdfgen import canvas
+        from reportlab.pdfbase.pdfmetrics import stringWidth
+    except ImportError:
+        raise OSError("le module « reportlab » manque : installez-le avec « pip install reportlab »")
+
+    def largeur(t, g, s):
+        return stringWidth(t, "Helvetica-Bold" if g else "Helvetica", s)
+    pages = mettre_en_page(B, largeur)
+    H = 841.89
+    cv = canvas.Canvas(chemin, pagesize=(595.28, H))
+    cv.setTitle(pdf_txt(B[0]["texte"] if B else ""))
+    cv.setCreator("Planning Commandes")
+    for i, ops in enumerate(pages):
+        for o in ops:
+            if o["o"] == "texte":
+                cv.setFillColorRGB(*COULEURS_PDF[o["c"]])
+                cv.setFont("Helvetica-Bold" if o["g"] else "Helvetica", o["s"])
+                cv.drawString(o["x"], H - o["y"] - o["s"] * 0.8, o["t"])
+            elif o["o"] == "rect":
+                cv.setFillColorRGB(*COULEURS_PDF[o["fond"]])
+                if o.get("bord"):
+                    cv.setStrokeColorRGB(*COULEURS_PDF[o["bord"]])
+                    cv.setLineWidth(0.8)
+                cv.rect(o["x"], H - o["y"] - o["h"], o["w"], o["h"], stroke=1 if o.get("bord") else 0, fill=1)
+            elif o["o"] == "ligne":
+                cv.setStrokeColorRGB(*COULEURS_PDF[o["c"]])
+                cv.setLineWidth(0.6)
+                cv.line(o["x"], H - o["y"], o["x"] + o["w"], H - o["y"])
+        num = f"Page {i + 1} / {len(pages)}"
+        cv.setFillColorRGB(*COULEURS_PDF["gris"])
+        cv.setFont("Helvetica", 8)
+        cv.drawString(48, 30, pdf_txt(pied))
+        cv.drawString(595.28 - 48 - largeur(num, 0, 8), 30, num)
+        cv.showPage()
+    cv.save()
+
+
+# ---------------------------------------------------------------------------
 #  Statistiques par lieu (même calcul que statsLieux du mobile)
 #  reg = {"codes": {CODE: {"mode": "code" | "intitule", "lieu": "…", "lieux": {INTITULÉ NORMALISÉ: "…"}}}}
 # ---------------------------------------------------------------------------
@@ -6508,6 +6814,37 @@ def lancer_interface():
                 self.clipboard_append(texte())
                 self.statut.config(text="Résumé des jours travaillés copié.")
 
+            def pdf_comptable():
+                """Rapport PDF propre pour le comptable : synthèse, frais réels, comparaison, trajets, mois, détail des jours, méthode."""
+                a, r, k = v_annee.get(), etat["r"], etat["k"]
+                o = dict(lire_prefs().get("impots_sim") or {})
+                plafonner = o.get("plafonner") is not False
+                kmr = km_retenus(k, plafonner)
+                nb = o.get("nbRepas") or r["travailles"]
+                x = simuler_frais_reels(dict(o, km=kmr, nbRepas=nb)) if _nombre(str(o.get("salaire") or "").replace(" ", "")) > 0 else None
+                ch = filedialog.asksaveasfilename(parent=fen, title="Enregistrer le PDF pour le comptable",
+                                                  initialfile=f"Frais professionnels {a}.pdf", defaultextension=".pdf", filetypes=[("PDF", "*.pdf")])
+                if not ch:
+                    return
+                B = rapport_impots(self.pl.jours, r, k, {"annee": a, "agent": nom_agent(self.pl.agent), "edition": dt.date.today(),
+                                                         "version": version_appli(), "km": reg_km(), "sim": dict(o, cv=o.get("cv") or 5), "x": x,
+                                                         "kmRetenus": kmr, "plafonner": plafonner, "nbRepas": nb, "noms": noms_impots()})
+                try:
+                    dessiner_rapport(B, f"Planning Commandes — Frais professionnels {a}", ch)
+                except OSError as ex:
+                    messagebox.showerror("PDF pour le comptable", f"PDF impossible : {ex}", parent=fen)
+                    return
+                self.statut.config(text=f"PDF pour le comptable enregistré : {ch}")
+                if messagebox.askyesno("PDF pour le comptable", "PDF enregistré. L'ouvrir maintenant ?", parent=fen):
+                    try:
+                        if sys.platform.startswith("win"):
+                            os.startfile(ch)
+                        else:
+                            import subprocess
+                            subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", ch])
+                    except Exception:
+                        pass
+
             def csv_jours():
                 a, r = v_annee.get(), etat["r"]
                 ch = filedialog.asksaveasfilename(parent=fen, title="Exporter les jours", initialfile=f"Jours travaillés et km {a}.csv",
@@ -6629,6 +6966,7 @@ def lancer_interface():
             ttk.Label(t_outils, text="Exporter", font=("", 10, "bold")).pack(anchor="w", pady=(14, 2))
             bo = ttk.Frame(t_outils)
             bo.pack(anchor="w")
+            ttk.Button(bo, text="PDF pour le comptable…", command=lambda: pdf_comptable()).pack(side="left", padx=(0, 6))
             ttk.Button(bo, text="Copier le résumé", command=copier).pack(side="left")
             ttk.Button(bo, text="Exporter les jours (CSV)…", command=csv_jours).pack(side="left", padx=6)
             simulation()
