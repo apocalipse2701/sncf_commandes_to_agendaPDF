@@ -7,6 +7,15 @@ Numéro de version : **MAJEUR.MINEUR.CORRECTIF**
 
 Chaque version existe pour le téléphone (`PlanningCommandes.apk` manuelle, `PlanningCommandes-mail.apk`, et depuis 2.9.0 `PlanningCommandes-lecture.apk` pour un proche) et pour Windows (`PlanningPDF.exe` manuelle, `PlanningPDF-mail.exe`). Le « numéro de fabrication » (N) est celui de GitHub ; chaque fabrication est gardée sur la page Releases (« Version X.Y.Z (fabrication N) »).
 
+## 2.25.0 — 29 décembre 2026
+
+**Lecture de la fiche de paie (PC et téléphone)** : Impôts › 3. Frais réels ou 10 % ? › « Lire une fiche de paie (PDF)… ».
+- La fiche de **décembre** remplit le **salaire net imposable de l'année** (cumul annuel) et les **allocations exonérées** à ajouter (allocation de nuit du personnel sédentaire, repas, panier, déplacement, découcher). Les éléments imposables (« COMPT ALLOC… ») et les prestations familiales ne sont pas comptés.
+- Plusieurs fiches peuvent être choisies d'un coup : les allocations de chaque mois s'additionnent (elles ne figurent que sur la fiche de leur mois).
+- **Rien de personnel n'est gardé** : seulement le mois et les montants (jamais le nom, le matricule ni l'adresse) ; le PDF lui-même n'est pas conservé. « Oublier les fiches de l'année » les efface.
+- Le **PDF pour le comptable** ajoute le tableau des fiches lues (net imposable du mois, cumul, allocations) et l'origine du salaire.
+- Fiche en photo ou scannée (sans texte) : message clair, saisie à la main.
+
 ## 2.24.0 — 29 décembre 2026
 
 **PDF pour le comptable (PC et téléphone)** : Impôts › 4. Vérifier et exporter › « PDF pour le comptable » crée un document A4 propre et lisible, « Frais professionnels ANNÉE.pdf » :

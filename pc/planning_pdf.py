@@ -3009,6 +3009,11 @@ def eur_pdf(n):
     return nb_pdf(n) + " €"
 
 
+def eur2_pdf(n):
+    e, d = f"{abs(n):.2f}".split(".")
+    return ("-" if n < 0 else "") + f"{int(e):,}".replace(",", " ") + "," + d + " €"
+
+
 def _virgule(v):
     return str(v).replace(".", ",")
 
@@ -3018,6 +3023,142 @@ def _nombre(v, defaut=0.0):
         return float(str(v if v is not None else "").replace(",", "."))
     except ValueError:
         return defaut
+
+
+# ---------------------------------------------------------------------------
+#  Fiche de paie (même lecture que lireFichePaie du mobile) — rien de personnel n'est gardé
+# ---------------------------------------------------------------------------
+FICHE_PAIE = REGLES.get("fiche_paie") or {}
+R_MONTANT = re.compile(r"^-?\d[\d.]*,\d{2}$")
+R_PERIODE_PAIE = re.compile(r"PERIODE DU \d\d/\d\d/\d{2,4} AU \d\d/(\d\d)/(\d{2,4})")
+MOIS_NOMS_NORM = ["JANVIER", "FEVRIER", "MARS", "AVRIL", "MAI", "JUIN", "JUILLET", "AOUT", "SEPTEMBRE", "OCTOBRE", "NOVEMBRE", "DECEMBRE"]
+
+
+def montant_paie(t):
+    return round(float(t.replace(".", "").replace(",", ".")), 2)
+
+
+def lire_fiche_paie(pages):
+    """pages : [[mots pdfplumber {text, x0, x1, top, bottom}], …] → {annee, mois, cumul, mensuel, allocations, autres} ou {erreur}."""
+    lignes = []
+    for mots in pages:
+        lignes += _lignes(mots)
+    if not lignes:
+        return {"erreur": "sans_texte"}
+    textes = [norm_txt(" ".join(w["text"] for w in l)) for l in lignes]
+    tout = "\n".join(textes)
+    if not all(norm_txt(m) in tout for m in FICHE_PAIE.get("reconnaitre", ["BULLETIN DE PAIE"])):
+        return {"erreur": "pas_fiche"}
+    annee = mois = None
+    m = R_PERIODE_PAIE.search(tout)
+    if m:
+        mois, annee = int(m.group(1)), int(m.group(2))
+    else:
+        m = re.search(r"MOIS DE (" + "|".join(MOIS_NOMS_NORM) + r") (\d{4})", tout)
+        if m:
+            mois, annee = MOIS_NOMS_NORM.index(m.group(1)) + 1, int(m.group(2))
+    if not annee:
+        return {"erreur": "sans_periode"}
+    if annee < 100:
+        annee += 2000
+    # totaux : colonnes d'après l'en-tête (BRUT, NET IMPOSABLE, PRELEVEMENT A LA SOURCE, NET A PAYER)
+    cols = []
+    for l, t in zip(lignes, textes):
+        if "BRUT" in t and "IMPOSABLE" in t and not R_MONTANT.match(l[-1]["text"]):
+            mots = {norm_txt(w["text"]): w for w in l}
+
+            def centre(*noms):
+                ws = [mots[n] for n in noms if n in mots]
+                return (min(w["x0"] for w in ws) + max(w["x1"] for w in ws)) / 2 if ws else None
+            for cle, c in (("brut", centre("BRUT")), ("netImposable", centre("IMPOSABLE")), ("pas", centre("PRELEVEMENT", "SOURCE")),
+                           ("netPayer", centre("PAYER"))):
+                if c is not None:
+                    cols.append((cle, c))
+            break
+
+    def totaux(debut):
+        for l, t in zip(lignes, textes):
+            if t.startswith(debut):
+                vals = [w for w in l if R_MONTANT.match(w["text"])]
+                res = {}
+                for i, w in enumerate(vals):
+                    if cols:
+                        c = (w["x0"] + w["x1"]) / 2
+                        cle = min(cols, key=lambda kc: abs(kc[1] - c))[0]
+                    else:
+                        cle = ["brut", "netImposable", "pas", "netPayer"][i] if i < 4 else None
+                    if cle and cle not in res:
+                        res[cle] = montant_paie(w["text"])
+                return res
+        return {}
+    cumul, mensuel = totaux("CUMUL ANNUEL"), totaux("MENSUEL")
+    # éléments non imposables (après « Montant Net Social », avant « Net à payer avant impôt »)
+    debut = None
+    for marque in FICHE_PAIE.get("debut_non_imposable", []):
+        debut = next((i for i, t in enumerate(textes) if t.startswith(norm_txt(marque))), None)
+        if debut is not None:
+            break
+    fins = [norm_txt(f) for f in FICHE_PAIE.get("fin_non_imposable", [])]
+    x_type = x_gains = None
+    for l in lignes:
+        for w in l:
+            if w["text"] == "TYPE" and x_type is None:
+                x_type = w["x0"] - 2
+            if w["text"] == "GAINS" and x_gains is None:
+                x_gains = (w["x0"] + w["x1"]) / 2
+    allocations, autres = [], []
+    motifs = [norm_txt(a) for a in FICHE_PAIE.get("allocations_frais", [])]
+    if debut is not None:
+        for l, t in zip(lignes[debut + 1:], textes[debut + 1:]):
+            if any(t.startswith(f) for f in fins):
+                break
+            vals = [w for w in l if R_MONTANT.match(w["text"])]
+            if not vals:
+                continue
+            lib = [w["text"] for w in l if (w["x1"] <= x_type if x_type is not None else True) and not R_MONTANT.match(w["text"])]
+            if x_type is None:
+                lib = []
+                for w in l:
+                    if R_MONTANT.match(w["text"]) or re.match(r"^\d\d/\d\d/\d\d", w["text"]):
+                        break
+                    lib.append(w["text"])
+            libelle = " ".join(lib).strip()
+            if not libelle:
+                continue
+            v = min(vals, key=lambda w: abs((w["x0"] + w["x1"]) / 2 - x_gains)) if x_gains is not None else vals[-1]
+            montant = montant_paie(v["text"])
+            ln = norm_txt(libelle)
+            (allocations if any(mo in ln for mo in motifs) else autres).append([libelle, montant])
+    return {"annee": annee, "mois": mois, "cumul": cumul, "mensuel": mensuel, "allocations": allocations, "autres": autres}
+
+
+def lire_fiche_paie_pdf(chemin):
+    import pdfplumber
+    with pdfplumber.open(chemin) as pdf:
+        return lire_fiche_paie([p.extract_words(keep_blank_chars=False) for p in pdf.pages])
+
+
+def fiche_paie_a_garder(f):
+    """Ce qui est enregistré : uniquement des montants (jamais nom, matricule, adresse)."""
+    return {"annee": f["annee"], "mois": f["mois"], "cumul": f["cumul"], "mensuel": f["mensuel"], "allocations": f["allocations"]}
+
+
+def resume_paies(paies, annee):
+    """paies : {"AAAA-MM": fiche gardée} → salaire (cumul net imposable de la dernière fiche) et allocations de l'année, ou None."""
+    liste = sorted((p for p in (paies or {}).values() if p.get("annee") == annee), key=lambda p: p["mois"])
+    if not liste:
+        return None
+    dernier = liste[-1]
+    alloc = round(sum(a[1] for p in liste for a in p.get("allocations") or []), 2)
+    libs = []
+    for p in liste:
+        for a in p.get("allocations") or []:
+            if a[0] not in libs:
+                libs.append(a[0])
+    return {"annee": annee, "n": len(liste), "dernier": dernier["mois"], "complet": dernier["mois"] == 12,
+            "salaire": (dernier.get("cumul") or {}).get("netImposable"), "allocations": alloc, "libelles": libs,
+            "lignes": [[p["mois"], (p.get("mensuel") or {}).get("netImposable"), (p.get("cumul") or {}).get("netImposable"),
+                        round(sum(a[1] for a in p.get("allocations") or []), 2)] for p in liste]}
 
 
 def rapport_impots(jours, r, k, o):
@@ -3070,6 +3211,19 @@ def rapport_impots(jours, r, k, o):
             [f"Impôt estimé avec l'abattement ({parts} part{'s' if p_ > 1 else ''})", eur_pdf(x["impotForfait"])],
             ["Impôt estimé aux frais réels", eur_pdf(x["impotReel"])],
             ["Économie estimée aux frais réels" if x["gain"] >= 0 else "Surcoût estimé aux frais réels", eur_pdf(abs(x["gain"])), "gras"]]})
+        fp = o.get("paies")
+        if fp:
+            B.append({"t": "tableau", "colonnes": [["Fiche de paie", 0.31, "g"], ["Net imposable du mois", 0.23, "d"], ["Cumul net imposable", 0.23, "d"],
+                                                    ["Allocations", 0.23, "d"]],
+                      "lignes": [[f"{MOIS_LONG[l[0] - 1].capitalize()} {fp['annee']}", "—" if l[1] is None else eur2_pdf(l[1]),
+                                  "—" if l[2] is None else eur2_pdf(l[2]), eur2_pdf(l[3]) if l[3] else ""] for l in fp["lignes"]]})
+            t = (f"Salaire net imposable : cumul annuel de la fiche de paie de {MOIS_LONG[fp['dernier'] - 1]} {fp['annee']}"
+                 + ("" if fp["complet"] else " (l'année n'est pas terminée sur cette fiche)") + ".")
+            if fp["libelles"]:
+                t += f" Allocations exonérées relevées ({fp['n']} fiche{'s' if fp['n'] > 1 else ''} sur 12) : {', '.join(fp['libelles'])}."
+            if fp["salaire"] is not None and abs(x["salaire"] - fp["salaire"]) > 0.5:
+                t += f" Attention : le salaire utilisé ({eur2_pdf(x['salaire'])}) diffère du cumul de la fiche ({eur2_pdf(fp['salaire'])})."
+            B.append({"t": "texte", "texte": t})
     else:
         B.append({"t": "texte", "texte": "Simulation non renseignée (salaire net imposable manquant dans l'application) : seuls les jours et les "
                                          "kilomètres sont donnés ci-dessous."})
@@ -6731,6 +6885,8 @@ def lancer_interface():
                 k = remplir_km(r)
                 if etat.get("calc_sim"):
                     etat["calc_sim"]()
+                if etat.get("rendre_paies"):
+                    etat["rendre_paies"]()
                 arbre.delete(*arbre.get_children())
                 for i, m in enumerate(r["mois"]):
                     arbre.insert("", "end", values=(MOIS_LONG[i].capitalize(), m["travailles"], fmt_km(k["mois"][i]) if k["mois"][i] else "",
@@ -6828,7 +6984,8 @@ def lancer_interface():
                     return
                 B = rapport_impots(self.pl.jours, r, k, {"annee": a, "agent": nom_agent(self.pl.agent), "edition": dt.date.today(),
                                                          "version": version_appli(), "km": reg_km(), "sim": dict(o, cv=o.get("cv") or 5), "x": x,
-                                                         "kmRetenus": kmr, "plafonner": plafonner, "nbRepas": nb, "noms": noms_impots()})
+                                                         "kmRetenus": kmr, "plafonner": plafonner, "nbRepas": nb, "noms": noms_impots(),
+                                                         "paies": resume_paies(lire_prefs().get("impots_paies"), a)})
                 try:
                     dessiner_rapport(B, f"Planning Commandes — Frais professionnels {a}", ch)
                 except OSError as ex:
@@ -6871,12 +7028,17 @@ def lancer_interface():
 
             def simulation():
                 """Frais réels ou abattement de 10 % ? Mêmes champs et même calcul que la page Impôts du téléphone."""
+                hp = ttk.Frame(t_sim)
+                hp.pack(fill="x")
+                ttk.Label(hp, foreground="#555", wraplength=560, justify="left", text=(
+                    "Compare l'abattement automatique de 10 % et la déduction des frais réels, avec les jours travaillés (onglet 1) "
+                    "et les kilomètres (onglet 2). Montants de la fiche de paie de décembre (cumuls de l'année).")).pack(anchor="w")
+                bp = ttk.Frame(hp)
+                bp.pack(anchor="w", pady=(6, 0))
+                l_paie = ttk.Label(hp, foreground="#555", wraplength=560, justify="left")
+                l_paie.pack(anchor="w", pady=(4, 8))
                 g = ttk.Frame(t_sim)
                 g.pack(fill="both", expand=True)
-                ttk.Label(g, foreground="#555", wraplength=560, justify="left", text=(
-                    "Compare l'abattement automatique de 10 % et la déduction des frais réels, avec les jours travaillés (onglet 1) "
-                    "et les kilomètres (onglet 2). Montants de la fiche de paie de décembre (cumuls de l'année).")).grid(
-                    row=0, column=0, columnspan=2, sticky="w", pady=(0, 8))
                 o = dict(lire_prefs().get("impots_sim") or {})
                 champs = [("salaire", "Salaire net imposable de l'année (€)"), ("allocations", "Allocations exonérées à ajouter (€)"),
                           ("parts", "Parts du foyer fiscal (1 = seul, 2 = couple…)"), ("prixRepas", "Prix moyen d'un repas au travail (€, vide = aucun)"),
@@ -6958,6 +7120,73 @@ def lancer_interface():
                                        "frais réels dans la case des frais réels, allocations ajoutées au salaire ; gardez les justificatifs "
                                        "3 ans. Le simulateur d'impots.gouv.fr fait foi.")
                 etat["calc_sim"] = calculer
+
+                def rendre_paies():
+                    fp = resume_paies(lire_prefs().get("impots_paies"), v_annee.get())
+                    b_oublier.state(["!disabled"] if fp else ["disabled"])
+                    if not fp:
+                        l_paie.config(text="La fiche de décembre remplit le salaire net imposable (cumul de l'année) et les allocations exonérées. "
+                                           "Seuls les montants sont gardés, jamais le nom ni le matricule.")
+                        return
+                    a = v_annee.get()
+                    t_ = (f"Fiche{'s' if fp['n'] > 1 else ''} de paie {a} lue{'s' if fp['n'] > 1 else ''} ("
+                          + ", ".join(MOIS_LONG[l[0] - 1] for l in fp["lignes"]) + ") : "
+                          + (f"net imposable {eur2_pdf(fp['salaire'])} (cumul à fin {MOIS_LONG[fp['dernier'] - 1]})" if fp["salaire"] is not None
+                             else "cumul net imposable introuvable")
+                          + f", allocations exonérées {eur2_pdf(fp['allocations'])}"
+                          + (f" ({', '.join(fp['libelles']).lower()})" if fp["libelles"] else "") + ".")
+                    if not fp["complet"]:
+                        t_ += " Ajoutez la fiche de décembre pour le cumul de toute l'année."
+                    elif fp["n"] < 12 and fp["libelles"]:
+                        t_ += (f" Les allocations ne figurent que sur la fiche de leur mois : ajoutez les autres fiches de l'année "
+                               f"({12 - fp['n']} manquante{'s' if 12 - fp['n'] > 1 else ''}) pour le total exact.")
+                    l_paie.config(text=t_)
+
+                def lire_paies():
+                    chemins = filedialog.askopenfilenames(parent=fen, title="Fiches de paie (PDF)", filetypes=[("PDF", "*.pdf")])
+                    if not chemins:
+                        return
+                    paies = dict(lire_prefs().get("impots_paies") or {})
+                    erreurs, lues = [], []
+                    textes_err = {"sans_texte": "PDF sans texte (photo ou scan) : indiquez les montants à la main",
+                                  "pas_fiche": "ce n'est pas une fiche de paie", "sans_periode": "mois de la fiche introuvable"}
+                    for ch in chemins:
+                        try:
+                            f = lire_fiche_paie_pdf(ch)
+                        except Exception as ex:
+                            erreurs.append(f"{os.path.basename(ch)} : {ex}")
+                            continue
+                        if f.get("erreur"):
+                            erreurs.append(f"{os.path.basename(ch)} : {textes_err.get(f['erreur'], f['erreur'])}")
+                            continue
+                        paies[f"{f['annee']}-{f['mois']:02d}"] = fiche_paie_a_garder(f)
+                        lues.append(f)
+                    ecrire_pref("impots_paies", paies)
+                    a = v_annee.get()
+                    fp = resume_paies(paies, a)
+                    if lues and fp:
+                        if fp["salaire"] is not None:
+                            vars_["salaire"].set(f"{fp['salaire']:.2f}".replace(".", ","))
+                        vars_["allocations"].set(f"{fp['allocations']:.2f}".replace(".", ","))
+                        calculer()
+                    rendre_paies()
+                    autres = sorted({f["annee"] for f in lues if f["annee"] != a})
+                    msg = [f"{len(lues)} fiche(s) de paie lue(s)." if lues else "",
+                           f"Autre année ({', '.join(map(str, autres))}) : gardée, utilisée quand cette année est choisie." if autres else "",
+                           "\n".join(erreurs)]
+                    msg = "\n".join(m for m in msg if m)
+                    (messagebox.showwarning if erreurs else messagebox.showinfo)("Fiches de paie", msg, parent=fen)
+
+                def oublier_paies():
+                    a = v_annee.get()
+                    paies = {c: p for c, p in (lire_prefs().get("impots_paies") or {}).items() if p.get("annee") != a}
+                    ecrire_pref("impots_paies", paies)
+                    rendre_paies()
+                ttk.Button(bp, text="Lire une fiche de paie (PDF)…", command=lire_paies).pack(side="left")
+                b_oublier = ttk.Button(bp, text="Oublier les fiches de l'année", command=oublier_paies)
+                b_oublier.pack(side="left", padx=6)
+                etat["rendre_paies"] = rendre_paies
+                rendre_paies()
 
             ttk.Label(t_outils, text="Planning de l'année complet ?", font=("", 10, "bold")).pack(anchor="w")
             l_verif.pack(anchor="w", pady=(2, 4))

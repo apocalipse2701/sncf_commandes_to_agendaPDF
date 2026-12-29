@@ -183,5 +183,7 @@
    "7": [[5000, 0.697, 0], [20000, 0.394, 1515], [null, 0.470, 0]]
   },
   "majoration_electrique": 0.20
- }
+ },
+ "_lisezmoi_fiche_paie": "Lecture d'une fiche de paie PDF (Impôts › simulation, PC et téléphone). Rien de personnel n'est gardé : seulement le mois, les cumuls (brut, net imposable, prélèvement) et les allocations retenues. reconnaitre : texte obligatoire ; debut_non_imposable : la zone des éléments non imposables commence après la première ligne commençant par l'un de ces textes (par ordre de priorité) ; fin_non_imposable : elle s'arrête à cette ligne ; allocations_frais : lignes de cette zone à ajouter au salaire si l'on déclare les frais réels (allocations pour frais d'emploi exonérées : nuit, repas, panier, déplacement, découcher). Textes comparés en majuscules sans accents.",
+ "fiche_paie": {"reconnaitre": ["BULLETIN DE PAIE"], "debut_non_imposable": ["MONTANT NET SOCIAL", "SALAIRE BRUT"], "fin_non_imposable": ["NET A PAYER AVANT IMPOT"], "allocations_frais": ["ALLOC DE NUIT", "REPAS", "PANIER", "DEPLACEMENT", "DECOUCH"]}
 }
