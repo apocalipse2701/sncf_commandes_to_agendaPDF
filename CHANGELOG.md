@@ -7,6 +7,15 @@ Numéro de version : **MAJEUR.MINEUR.CORRECTIF**
 
 Chaque version existe pour le téléphone (`PlanningCommandes.apk` manuelle, `PlanningCommandes-mail.apk`, et depuis 2.9.0 `PlanningCommandes-lecture.apk` pour un proche) et pour Windows (`PlanningPDF.exe` manuelle, `PlanningPDF-mail.exe`). Le « numéro de fabrication » (N) est celui de GitHub ; chaque fabrication est gardée sur la page Releases (« Version X.Y.Z (fabrication N) »).
 
+## 2.21.0 — 29 décembre 2026
+
+**Impôts : simulation « frais réels ou abattement de 10 % ? » (PC et Android)**
+- Téléphone : Réglages › Impôts, carte « Frais réels ou abattement de 10 % ? ». PC : bouton **Frais réels ou 10 % ?…** de la fenêtre Impôts.
+- On indique : salaire net imposable de l'année, allocations exonérées à ajouter, puissance de la voiture (électrique ou non), parts du foyer, prix moyen d'un repas et autres frais justifiés.
+- L'application reprend les jours travaillés et les kilomètres de la section Impôts (limités à 40 km par trajet, réglable), calcule les frais kilométriques (barème officiel), les frais de repas (prix − 5,45 €) et compare les deux revenus imposables et l'impôt estimé.
+- Réponse claire : « Frais réels plus avantageux : environ N € d'impôt en moins » ou « L'abattement de 10 % reste plus avantageux », avec le détail.
+- Barèmes officiels les plus récents (revenus 2025) dans `regles.json`, communs au PC et au téléphone, à mettre à jour chaque année. Estimation sans décote, réductions ni crédits d'impôt.
+
 ## 2.20.1 — 29 décembre 2026
 
 **Descentes de nuit comptées comme couvertes (PC et Android)**

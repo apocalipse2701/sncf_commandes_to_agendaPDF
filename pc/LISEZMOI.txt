@@ -144,6 +144,7 @@ DOSSIER « commande »
     sur l'année, détail par mois ; lieu rattaché à chaque code (ou à l'intitulé).
   • Impôts › « Jours travaillés et kilomètres… » : jours travaillés de l'année
     et kilomètres domicile – travail (km domicile – gare d'attache × 2 par jour) ;
+    « Frais réels ou 10 % ?… » : simulation (salaire, voiture, repas…) ;
     « Vérifier que l'année est complète… » : jours sans commande de l'année,
     recherche dans la boîte mail (version mail)
     (base des frais réels), par mois, avec les codes comptés (modifiables),

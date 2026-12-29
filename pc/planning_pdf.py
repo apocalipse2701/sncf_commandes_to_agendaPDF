@@ -2860,6 +2860,73 @@ def fmt_km(n):
 
 
 # ---------------------------------------------------------------------------
+#  Impôts : frais réels ou abattement de 10 % ? (même calcul que simulerFraisReels du mobile)
+#  Paramètres officiels : regles.json « fiscal ».
+# ---------------------------------------------------------------------------
+FISC = REGLES.get("fiscal")
+
+
+def _euros(x):
+    return int(math.floor(x + 0.5))
+
+
+def km_retenus(k, plafonner=True):
+    """km de recap_km, chaque jour limité à 2 × distance_max_aller si demandé."""
+    maxi = 2 * FISC["distance_max_aller"] if FISC and plafonner else float("inf")
+    return round(sum(min(x["km"], maxi) for x in k["detail"] if x["km"] is not None) * 10) / 10
+
+
+def bareme_km(km, cv, electrique=False):
+    if not FISC or not km or km <= 0:
+        return 0
+    try:
+        cv = int(math.floor(float(cv) + 0.5))
+    except (TypeError, ValueError):
+        cv = 5
+    lignes = FISC["bareme_km"][str(min(7, max(3, cv)))]
+    t = next(x for x in lignes if x[0] is None or km <= x[0])
+    return _euros((km * t[1] + t[2]) * ((1 + FISC["majoration_electrique"]) if electrique else 1))
+
+
+def impot_bareme(revenu, parts=1):
+    """Impôt brut (barème progressif × parts), sans décote ni réductions : (impôt, taux marginal)."""
+    try:
+        p = max(1.0, float(parts or 1))
+    except (TypeError, ValueError):
+        p = 1.0
+    q, imp, bas, tmi = max(0, revenu) / p, 0.0, 0.0, 0
+    for plafond, taux in FISC["bareme_ir"]:
+        haut = float("inf") if plafond is None else plafond
+        if q > bas:
+            imp += (min(q, haut) - bas) * taux
+            tmi = taux
+        bas = haut
+    return _euros(imp * p), tmi
+
+
+def simuler_frais_reels(o):
+    """o = {salaire, allocations, km, cv, electrique, nbRepas, prixRepas, autres, parts} → comparaison abattement / frais réels."""
+    def n(v):
+        try:
+            return max(0.0, float(str("" if v is None else v).replace(",", ".")))
+        except ValueError:
+            return 0.0
+    a = FISC["abattement"]
+    salaire, allocations = n(o.get("salaire")), n(o.get("allocations"))
+    abattement = _euros(min(salaire, min(a["maximum"], max(a["minimum"], salaire * a["taux"])))) if salaire else 0
+    frais_km = bareme_km(n(o.get("km")), o.get("cv"), bool(o.get("electrique")))
+    frais_repas = _euros(n(o.get("nbRepas")) * max(0.0, n(o.get("prixRepas")) - FISC["repas_domicile"]))
+    autres = _euros(n(o.get("autres")))
+    frais = frais_km + frais_repas + autres
+    imp_f, imp_r = max(0, _euros(salaire) - abattement), max(0, _euros(salaire + allocations) - frais)
+    (i_f, tmi), (i_r, _t) = impot_bareme(imp_f, o.get("parts")), impot_bareme(imp_r, o.get("parts"))
+    return {"revenus": FISC["revenus"], "salaire": _euros(salaire), "allocations": _euros(allocations), "abattement": abattement,
+            "fraisKm": frais_km, "fraisRepas": frais_repas, "autres": autres, "frais": frais, "imposableForfait": imp_f,
+            "imposableReel": imp_r, "impotForfait": i_f, "impotReel": i_r, "tmi": tmi, "gain": i_f - i_r,
+            "seuil": abattement + _euros(allocations), "avantageux": imp_r < imp_f}
+
+
+# ---------------------------------------------------------------------------
 #  Statistiques par lieu (même calcul que statsLieux du mobile)
 #  reg = {"codes": {CODE: {"mode": "code" | "intitule", "lieu": "…", "lieux": {INTITULÉ NORMALISÉ: "…"}}}}
 # ---------------------------------------------------------------------------
@@ -6205,10 +6272,104 @@ def lancer_interface():
                     f.write("\r\n".join(lignes))
                 self.statut.config(text=f"Jours exportés : {ch}")
 
+            def simulation():
+                """Frais réels ou abattement de 10 % ? Mêmes champs et même calcul que la page Impôts du téléphone."""
+                d = tk.Toplevel(fen)
+                d.title("Frais réels ou abattement de 10 % ?")
+                d.transient(fen)
+                g = ttk.Frame(d, padding=12)
+                g.pack(fill="both", expand=True)
+                ttk.Label(g, foreground="#555", wraplength=560, justify="left", text=(
+                    "Compare l'abattement automatique de 10 % et la déduction des frais réels, avec les jours travaillés et les "
+                    "kilomètres de la fenêtre Impôts. Montants de la fiche de paie de décembre (cumuls de l'année).")).grid(
+                    row=0, column=0, columnspan=2, sticky="w", pady=(0, 8))
+                o = dict(lire_prefs().get("impots_sim") or {})
+                champs = [("salaire", "Salaire net imposable de l'année (€)"), ("allocations", "Allocations exonérées à ajouter (€)"),
+                          ("parts", "Parts du foyer fiscal (1 = seul, 2 = couple…)"), ("prixRepas", "Prix moyen d'un repas au travail (€, vide = aucun)"),
+                          ("nbRepas", "Nombre de repas (vide = jours travaillés)"), ("autres", "Autres frais justifiés (€ : péages, parking…)")]
+                vars_ = {}
+                for i, (cle, texte) in enumerate(champs, start=1):
+                    ttk.Label(g, text=texte).grid(row=i, column=0, sticky="w", pady=1)
+                    vars_[cle] = tk.StringVar(value=str(o.get(cle) or ""))
+                    e = ttk.Entry(g, textvariable=vars_[cle], width=14)
+                    e.grid(row=i, column=1, sticky="w", padx=(8, 0), pady=1)
+                    e.bind("<FocusOut>", lambda ev: calculer())
+                    e.bind("<Return>", lambda ev: calculer())
+                n = len(champs) + 1
+                ttk.Label(g, text="Puissance de la voiture").grid(row=n, column=0, sticky="w", pady=1)
+                noms_cv = ["3 CV et moins", "4 CV", "5 CV", "6 CV", "7 CV et plus"]
+                v_cv = tk.StringVar(value=noms_cv[min(4, max(0, int(o.get("cv") or 5) - 3))])
+                cb = ttk.Combobox(g, textvariable=v_cv, values=noms_cv, state="readonly", width=14)
+                cb.grid(row=n, column=1, sticky="w", padx=(8, 0))
+                cb.bind("<<ComboboxSelected>>", lambda ev: calculer())
+                v_elec = tk.BooleanVar(value=bool(o.get("electrique")))
+                v_plaf = tk.BooleanVar(value=o.get("plafonner") is not False)
+                ttk.Checkbutton(g, text="Voiture 100 % électrique (barème + 20 %)", variable=v_elec, command=lambda: calculer()).grid(
+                    row=n + 1, column=0, columnspan=2, sticky="w", pady=(4, 0))
+                ttk.Checkbutton(g, text="Limiter à 40 km par trajet aller (règle des impôts, sauf justification)", variable=v_plaf,
+                                command=lambda: calculer()).grid(row=n + 2, column=0, columnspan=2, sticky="w")
+                l_verdict = ttk.Label(g, font=("", 12, "bold"), wraplength=560, justify="left")
+                l_verdict.grid(row=n + 3, column=0, columnspan=2, sticky="w", pady=(10, 4))
+                t = ttk.Treeview(g, columns=("a", "b"), show="", height=11)
+                t.column("a", width=420)
+                t.column("b", width=120, anchor="e")
+                t.grid(row=n + 4, column=0, columnspan=2, sticky="w")
+                l_note = ttk.Label(g, foreground="#555", wraplength=560, justify="left")
+                l_note.grid(row=n + 5, column=0, columnspan=2, sticky="w", pady=(8, 0))
+                ttk.Button(g, text="Fermer", command=d.destroy).grid(row=n + 6, column=1, sticky="e", pady=(10, 0))
+                d.bind("<Escape>", lambda ev: d.destroy())
+
+                def calculer():
+                    o2 = {cle: v.get().strip() for cle, v in vars_.items()}
+                    o2.update(cv=noms_cv.index(v_cv.get()) + 3, electrique=v_elec.get(), plafonner=v_plaf.get())
+                    ecrire_pref("impots_sim", o2)
+                    t.delete(*t.get_children())
+                    try:
+                        sal = float(o2["salaire"].replace(",", ".").replace(" ", "") or 0)
+                    except ValueError:
+                        sal = 0
+                    if sal <= 0:
+                        l_verdict.config(text="Indiquez le salaire net imposable de l'année pour lancer la simulation.", foreground="#555")
+                        l_note.config(text="")
+                        return
+                    r, k = etat["r"], etat["k"]
+                    km = km_retenus(k, o2["plafonner"])
+                    nb = o2["nbRepas"] if o2["nbRepas"] else r["travailles"]
+                    x = simuler_frais_reels(dict(o2, km=km, nbRepas=nb, salaire=str(sal)))
+                    eur = lambda v: fmt_km(v) + " €"
+                    if x["avantageux"]:
+                        l_verdict.config(foreground="#1b7a3a", text=f"Frais réels plus avantageux : environ {eur(x['gain'])} d'impôt en moins.")
+                    elif x["imposableReel"] == x["imposableForfait"]:
+                        l_verdict.config(foreground="#555", text="Égalité : les deux reviennent au même.")
+                    else:
+                        l_verdict.config(foreground="#c00000", text=f"L'abattement de 10 % reste plus avantageux ({eur(-x['gain'])} d'impôt en moins qu'aux frais réels).")
+                    try:
+                        parts = float(str(o2["parts"] or 1).replace(",", "."))
+                    except ValueError:
+                        parts = 1
+                    for a_, b_ in ((f"Abattement automatique de 10 %", eur(x["abattement"])),
+                                   (f"Trajets : {fmt_km(km)} km, {v_cv.get()}" + (", électrique" if v_elec.get() else ""), eur(x["fraisKm"])),
+                                   (f"Repas : {nb} × (prix − 5,45 €)", eur(x["fraisRepas"])),
+                                   ("Autres frais", eur(x["autres"])),
+                                   ("Frais réels déductibles", eur(x["frais"])),
+                                   ("Allocations exonérées ajoutées au revenu", eur(x["allocations"])),
+                                   ("Les frais réels doivent dépasser", eur(x["seuil"])),
+                                   ("Revenu imposable avec l'abattement", eur(x["imposableForfait"])),
+                                   ("Revenu imposable aux frais réels", eur(x["imposableReel"])),
+                                   (f"Impôt estimé avec l'abattement ({fmt_km(parts) if parts == int(parts) else str(parts).replace('.', ',')} part(s))", eur(x["impotForfait"])),
+                                   ("Impôt estimé aux frais réels", eur(x["impotReel"]))):
+                        t.insert("", "end", values=(a_, b_))
+                    l_note.config(text=f"Estimation avec les barèmes officiels des revenus {x['revenus']} (les plus récents), sans décote, "
+                                       f"réductions ni crédits d'impôt ; tranche marginale {round(x['tmi'] * 100)} %. Pour déclarer : total des "
+                                       "frais réels dans la case des frais réels, allocations ajoutées au salaire ; gardez les justificatifs "
+                                       "3 ans. Le simulateur d'impots.gouv.fr fait foi.")
+                calculer()
+
             b = ttk.Frame(c, padding=(0, 10, 0, 0))
             b.pack(fill="x")
             ttk.Button(b, text="Copier le résumé", command=copier).pack(side="left")
             ttk.Button(b, text="Exporter les jours (CSV)…", command=csv_jours).pack(side="left", padx=6)
+            ttk.Button(b, text="Frais réels ou 10 % ?…", command=lambda: simulation()).pack(side="left", padx=(0, 6))
             ttk.Button(b, text="Vérifier que l'année est complète…",
                        command=lambda: self.fenetre_manquantes(v_annee.get(), apres=lambda: fen.winfo_exists() and remplir())).pack(side="left")
             ttk.Button(b, text="Fermer", command=fen.destroy).pack(side="right")

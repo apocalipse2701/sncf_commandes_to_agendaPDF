@@ -272,6 +272,8 @@ button.ligne { all: unset; display: flex; align-items: center; gap: 12px; width:
 #stats-codes .intitules li { padding: 4px 0; display: flex; align-items: center; }
 #stats-codes .intitules li > span { flex: 0 0 42%; margin-right: 8px; } #stats-codes .intitules li input { flex: 1 1 auto; margin-top: 0; }
 #stats-mois th, #stats-mois td { white-space: nowrap; }
+#sim-resultat table { width: 100%; border-collapse: collapse; } #sim-resultat td { padding: 5px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+#sim-resultat td.n { text-align: right; white-space: nowrap; } #sim-resultat .verdict { font-weight: 700; font-size: 1.1rem; margin: 0 0 8px; }
 #impots-verif-liste li, #manq-liste li { display: flex; align-items: center; padding: 6px 0; cursor: pointer; } #impots-verif-liste li > span, #manq-liste li > span { flex: 1 1 auto; } #impots-verif-liste li b, #manq-liste li b { margin-left: 8px; white-space: nowrap; }
 #impots-jours li { display: flex; align-items: center; padding: 6px 0; }
 #impots-jours li > span { flex: 1 1 auto; min-width: 0; }
@@ -695,6 +697,23 @@ button.ligne { all: unset; display: flex; align-items: center; gap: 12px; width:
       <details class="carte" style="margin-top:10px" id="impots-jours-det"><summary class="pad" style="cursor:pointer"><b>Détail par jour</b> <span class="discret">(touchez un jour pour changer ses km)</span></summary>
         <div class="pad" style="padding-top:0"><ul class="liste" id="impots-jours"></ul></div>
       </details>
+      <h2>Frais réels ou abattement de 10 % ?</h2>
+      <div class="carte"><div class="pad">
+        <p class="discret" style="margin:0 0 10px">Simulation : compare l'abattement automatique de 10 % et la déduction des frais réels, avec les jours travaillés et les kilomètres ci-dessus. Montants de votre fiche de paie de décembre (cumuls de l'année).</p>
+        <div class="grille-champs">
+          <label class="champ" for="sim-salaire">Salaire net imposable de l'année (€)<input id="sim-salaire" type="text" inputmode="decimal" placeholder="ex. 28000"></label>
+          <label class="champ" for="sim-alloc">Allocations exonérées à ajouter (€)<input id="sim-alloc" type="text" inputmode="decimal" placeholder="déplacement, repas… ex. 1200"></label>
+          <label class="champ" for="sim-cv">Puissance de la voiture<select id="sim-cv"><option value="3">3 CV et moins</option><option value="4">4 CV</option><option value="5">5 CV</option><option value="6">6 CV</option><option value="7">7 CV et plus</option></select></label>
+          <label class="champ" for="sim-parts">Parts du foyer fiscal<input id="sim-parts" type="text" inputmode="decimal" placeholder="1 (seul), 2 (couple)…"></label>
+          <label class="champ" for="sim-prix">Prix moyen d'un repas au travail (€)<input id="sim-prix" type="text" inputmode="decimal" placeholder="vide = pas de frais de repas"></label>
+          <label class="champ" for="sim-nbrepas">Nombre de repas<input id="sim-nbrepas" type="text" inputmode="numeric" placeholder="vide = jours travaillés"></label>
+          <label class="champ" for="sim-autres">Autres frais justifiés (€)<input id="sim-autres" type="text" inputmode="decimal" placeholder="péages, parking, tenue…"></label>
+        </div>
+        <label class="case-a-cocher" style="margin:8px 0 0"><input type="checkbox" id="sim-elec"> Voiture 100 % électrique (barème + 20 %)</label>
+        <label class="case-a-cocher" style="margin:4px 0 0"><input type="checkbox" id="sim-plafond" checked> Limiter à 40 km par trajet aller (règle des impôts, sauf justification)</label>
+        <div id="sim-resultat" style="margin-top:12px"></div>
+        <p class="discret" style="margin:10px 0 0" id="sim-note"></p>
+      </div></div>
       <h2>Codes comptés</h2>
       <div class="carte"><div class="pad">
         <p class="discret" style="margin:0 0 8px">Par défaut, un jour compte s'il a un service avec prise et fin de service (PS / FS), hors repos et hors grève. Cochez ou décochez un code pour le compter ou non (formation, astreinte…). Un jour ne compte qu'une fois.</p>
@@ -765,8 +784,8 @@ var __async = (__this, __arguments, generator) => {
     step((generator = generator.apply(__this, __arguments)).next());
   });
 };
-window.REGLES = { "_lisezmoi": "R\xE8gles communes au programme PC (planning_pdf.py) et \xE0 la version mobile (mobile/src). Modifier ici change les deux apr\xE8s \xAB python mobile/construire.py \xBB et une nouvelle fabrication de l'exe.", "codes_repos": ["RP", "RU", "RQ", "CA", "RN", "RM", "CET", "JF", "VT", "RS"], "fond_bloque": { "_lisezmoi": "Codes dont la couleur de fond est impos\xE9e (non modifiable dans l'\xE9diteur, et appliqu\xE9e m\xEAme s'ils sont absents de codes.txt) : la liste ci-dessous + tous les codes_repos + les codes qui correspondent au motif (F0, F1\u2026 F9).", "couleur": "orange", "codes": ["C", "AH", "RP", "RPP", "F", "FV"], "motif": "^F[0-9]$" }, "couleurs": { "bleu": [214, 230, 250], "vert": [215, 240, 215], "violet": [228, 215, 245], "orange": [255, 221, 186], "jaune": [255, 245, 180], "rose": [252, 220, 235], "rouge": [250, 205, 205], "turquoise": [205, 240, 238], "gris": [225, 225, 225], "beige": [245, 235, 215], "marron": [230, 210, 190], "blanc": [255, 255, 255], "noir": [45, 45, 45], "gris fonce": [100, 100, 100], "gris fonc\xE9": [100, 100, 100], "bleu fonce": [40, 70, 130], "bleu fonc\xE9": [40, 70, 130], "vert fonce": [40, 110, 60], "vert fonc\xE9": [40, 110, 60], "rouge fonce": [150, 40, 40], "rouge fonc\xE9": [150, 40, 40] }, "themes": { "base": { "fond": [255, 255, 255], "titre": [90, 90, 90], "annee": [60, 60, 60], "trait": [85, 85, 85], "grille": [190, 190, 190], "weekend": [252, 226, 226], "weekend_entete": [248, 208, 208], "entete": null, "entete_txt": [85, 85, 85], "entete_txt_we": [175, 75, 75], "hors_mois": null, "chiffre": [80, 80, 80], "chiffre_we": [175, 75, 75], "txt": [35, 35, 35], "txt_doux": [95, 95, 95], "txt_repos": [150, 150, 150], "gros": [140, 80, 25] }, "liste": { "Classique": {}, "Bleu moderne": { "titre": [31, 78, 121], "annee": [31, 78, 121], "trait": [31, 78, 121], "grille": [200, 212, 226], "weekend": [234, 241, 250], "weekend_entete": [21, 58, 95], "entete": [31, 78, 121], "entete_txt": [255, 255, 255], "entete_txt_we": [255, 210, 120], "hors_mois": [246, 248, 251], "chiffre": [31, 78, 121], "chiffre_we": [200, 110, 30], "gros": [31, 78, 121] }, "Minimal": { "titre": [40, 40, 40], "annee": [120, 120, 120], "trait": [40, 40, 40], "grille": [225, 225, 225], "weekend": [245, 245, 245], "weekend_entete": [255, 255, 255], "entete_txt": [120, 120, 120], "entete_txt_we": [120, 120, 120], "chiffre": [40, 40, 40], "chiffre_we": [40, 40, 40], "gros": [70, 70, 70] }, "Contraste (impression)": { "titre": [0, 0, 0], "annee": [0, 0, 0], "trait": [0, 0, 0], "grille": [60, 60, 60], "weekend": [255, 246, 190], "weekend_entete": [255, 230, 120], "entete_txt": [0, 0, 0], "entete_txt_we": [0, 0, 0], "chiffre": [0, 0, 0], "chiffre_we": [0, 0, 0], "txt": [0, 0, 0], "txt_doux": [40, 40, 40], "txt_repos": [90, 90, 90], "gros": [0, 0, 0] }, "Vert sauge": { "titre": [62, 99, 72], "annee": [62, 99, 72], "trait": [62, 99, 72], "grille": [200, 216, 204], "weekend": [232, 242, 234], "weekend_entete": [62, 99, 72], "entete": [94, 135, 104], "entete_txt": [255, 255, 255], "entete_txt_we": [255, 255, 255], "chiffre": [62, 99, 72], "chiffre_we": [160, 90, 60], "gros": [62, 99, 72] }, "S\xE9pia": { "fond": [253, 248, 238], "titre": [120, 84, 50], "annee": [120, 84, 50], "trait": [120, 84, 50], "grille": [222, 205, 180], "weekend": [246, 232, 212], "weekend_entete": [236, 214, 184], "entete_txt": [120, 84, 50], "entete_txt_we": [160, 70, 40], "hors_mois": [247, 240, 228], "chiffre": [110, 80, 50], "chiffre_we": [160, 70, 40], "txt": [60, 42, 25], "txt_doux": [115, 90, 65], "txt_repos": [165, 140, 115], "gros": [140, 70, 30] }, "Sombre": { "fond": [32, 34, 38], "titre": [200, 205, 212], "annee": [170, 175, 185], "trait": [150, 155, 165], "grille": [70, 74, 82], "weekend": [58, 40, 44], "weekend_entete": [78, 48, 54], "entete": [45, 48, 54], "entete_txt": [220, 222, 228], "entete_txt_we": [240, 150, 150], "hors_mois": [26, 27, 30], "chiffre": [215, 218, 224], "chiffre_we": [240, 150, 150], "txt": [235, 236, 240], "txt_doux": [180, 184, 190], "txt_repos": [130, 134, 140], "gros": [255, 190, 110] } } }, "_lisezmoi_mail": "Bo\xEEtes mail propos\xE9es dans les r\xE9glages \xAB Commandes par mail \xBB (PC et Android) : choisir le fournisseur remplit le serveur IMAP (SSL) ; il est aussi reconnu d'apr\xE8s le domaine de l'adresse. Aide affich\xE9e sous la liste.", "fournisseurs_mail": [{ "id": "free", "nom": "Free", "serveur": "imap.free.fr", "port": 993, "smtp": "smtp.free.fr", "port_smtp": 465, "domaines": ["free.fr", "freesbee.fr", "libertysurf.fr"], "aide": "Adresse compl\xE8te et mot de passe habituel de la bo\xEEte Free." }, { "id": "orange", "nom": "Orange / Wanadoo", "serveur": "imap.orange.fr", "port": 993, "smtp": "smtp.orange.fr", "port_smtp": 465, "domaines": ["orange.fr", "wanadoo.fr"], "aide": "Mot de passe de la bo\xEEte Orange. Si la connexion est refus\xE9e : dans l'Espace client Orange, autorisez l'acc\xE8s des logiciels de messagerie (IMAP) ou cr\xE9ez le mot de passe d\xE9di\xE9 qu'il propose." }, { "id": "sfr", "nom": "SFR / Neuf", "serveur": "imap.sfr.fr", "port": 993, "smtp": "smtp.sfr.fr", "port_smtp": 465, "domaines": ["sfr.fr", "neuf.fr", "cegetel.net", "club-internet.fr"], "aide": "Adresse compl\xE8te et mot de passe habituel de la bo\xEEte SFR." }, { "id": "bbox", "nom": "Bouygues Telecom (Bbox)", "serveur": "imap.bbox.fr", "port": 993, "smtp": "smtp.bbox.fr", "port_smtp": 465, "domaines": ["bbox.fr"], "aide": "Adresse compl\xE8te et mot de passe habituel de la bo\xEEte Bbox." }, { "id": "laposte", "nom": "La Poste (laposte.net)", "serveur": "imap.laposte.net", "port": 993, "smtp": "smtp.laposte.net", "port_smtp": 465, "domaines": ["laposte.net"], "aide": "Adresse compl\xE8te et mot de passe habituel. Si la connexion est refus\xE9e : dans les r\xE9glages de laposte.net, autorisez l'acc\xE8s par un logiciel de messagerie." }, { "id": "gmail", "nom": "Gmail", "serveur": "imap.gmail.com", "port": 993, "smtp": "smtp.gmail.com", "port_smtp": 465, "domaines": ["gmail.com", "googlemail.com"], "aide": "Mot de passe d'application obligatoire (le mot de passe Google habituel est refus\xE9) : Compte Google \u203A S\xE9curit\xE9 \u203A Validation en deux \xE9tapes (\xE0 activer) \u203A Mots de passe des applications." }, { "id": "yahoo", "nom": "Yahoo", "serveur": "imap.mail.yahoo.com", "port": 993, "smtp": "smtp.mail.yahoo.com", "port_smtp": 465, "domaines": ["yahoo.fr", "yahoo.com", "ymail.com", "rocketmail.com"], "aide": "Mot de passe d'application obligatoire : Compte Yahoo \u203A S\xE9curit\xE9 du compte \u203A G\xE9n\xE9rer un mot de passe d'application." }, { "id": "icloud", "nom": "iCloud (Apple)", "serveur": "imap.mail.me.com", "port": 993, "smtp": "smtp.mail.me.com", "port_smtp": 587, "domaines": ["icloud.com", "me.com", "mac.com"], "aide": "Mot de passe d'application obligatoire : account.apple.com \u203A Connexion et s\xE9curit\xE9 \u203A Mots de passe pour app." }, { "id": "gmx", "nom": "GMX", "serveur": "imap.gmx.net", "port": 993, "smtp": "mail.gmx.net", "port_smtp": 587, "domaines": ["gmx.fr", "gmx.com", "gmx.net", "gmx.de"], "aide": "Mot de passe habituel. Activez d'abord l'acc\xE8s POP3/IMAP dans les param\xE8tres de la bo\xEEte GMX." }, { "id": "infomaniak", "nom": "Infomaniak (ik.me)", "serveur": "mail.infomaniak.com", "port": 993, "smtp": "mail.infomaniak.com", "port_smtp": 465, "domaines": ["ik.me", "etik.com", "ikmail.com"], "aide": "Cr\xE9ez un mot de passe d'appareil dans les r\xE9glages de l'adresse (Infomaniak Mail) et utilisez-le ici." }, { "id": "autre", "nom": "Autre fournisseur", "serveur": "", "port": 993, "smtp": "", "port_smtp": 465, "domaines": [], "aide": "Indiquez le serveur IMAP de votre fournisseur (connexion s\xE9curis\xE9e SSL, port 993 en g\xE9n\xE9ral) et, pour envoyer les confirmations, son serveur SMTP (port 465 en SSL, ou 587 avec STARTTLS) : ils figurent dans son aide \xAB configurer un logiciel de messagerie \xBB." }], "mail_non_pris_en_charge": { "domaines": ["outlook.fr", "outlook.com", "hotmail.fr", "hotmail.com", "live.fr", "live.com", "msn.com", "proton.me", "protonmail.com", "pm.me"], "message": "Cette bo\xEEte ne peut pas \xEAtre relev\xE9e : Microsoft (Outlook, Hotmail, Live) exige une connexion \xAB Se connecter avec Microsoft \xBB et Proton Mail n'a pas d'acc\xE8s IMAP direct. Faites suivre automatiquement les commandes vers une autre bo\xEEte (Free, Orange, Gmail\u2026) et indiquez celle-ci." }, "_lisezmoi_contrairement": "Bulletin \xAB Contrairement \xBB (reconnu \xE0 son nom de fichier) : ses jours modifi\xE9s ont le num\xE9ro en violet (couleur_modifie : clair = sur une case claire, sombre = sur une case fonc\xE9e), et un avis jaune \xE9crit en rouge reste affich\xE9 jusqu'\xE0 \xAB Valider \xBB.", "contrairement": { "mot": "contrairement", "couleur_modifie": { "clair": [123, 31, 162], "sombre": [225, 180, 255] }, "avis_fond": [255, 245, 157], "avis_texte": [198, 40, 40] }, "_lisezmoi_confirmation": "Message de confirmation de r\xE9ception envoy\xE9 \xE0 l'exp\xE9diteur d'une commande (bouton \xAB Confirmer la r\xE9ception \xBB). Valeurs par d\xE9faut, modifiables dans les r\xE9glages. Champs remplac\xE9s : {type} (commande / contrairement), {debut}, {fin}, {edition}, {agent}, {fichier}.", "confirmation": { "sujet": "Bien re\xE7u : {type} du {debut} au {fin}", "corps": "Bonjour,\n\nJe vous confirme la bonne r\xE9ception de la {type} du {debut} au {fin} (\xE9dition du {edition}).\n\nCordialement,\n{agent}" } };
-window.VERSION_APPLI = "2.20.1";
+window.REGLES = { "_lisezmoi": "R\xE8gles communes au programme PC (planning_pdf.py) et \xE0 la version mobile (mobile/src). Modifier ici change les deux apr\xE8s \xAB python mobile/construire.py \xBB et une nouvelle fabrication de l'exe.", "codes_repos": ["RP", "RU", "RQ", "CA", "RN", "RM", "CET", "JF", "VT", "RS"], "fond_bloque": { "_lisezmoi": "Codes dont la couleur de fond est impos\xE9e (non modifiable dans l'\xE9diteur, et appliqu\xE9e m\xEAme s'ils sont absents de codes.txt) : la liste ci-dessous + tous les codes_repos + les codes qui correspondent au motif (F0, F1\u2026 F9).", "couleur": "orange", "codes": ["C", "AH", "RP", "RPP", "F", "FV"], "motif": "^F[0-9]$" }, "couleurs": { "bleu": [214, 230, 250], "vert": [215, 240, 215], "violet": [228, 215, 245], "orange": [255, 221, 186], "jaune": [255, 245, 180], "rose": [252, 220, 235], "rouge": [250, 205, 205], "turquoise": [205, 240, 238], "gris": [225, 225, 225], "beige": [245, 235, 215], "marron": [230, 210, 190], "blanc": [255, 255, 255], "noir": [45, 45, 45], "gris fonce": [100, 100, 100], "gris fonc\xE9": [100, 100, 100], "bleu fonce": [40, 70, 130], "bleu fonc\xE9": [40, 70, 130], "vert fonce": [40, 110, 60], "vert fonc\xE9": [40, 110, 60], "rouge fonce": [150, 40, 40], "rouge fonc\xE9": [150, 40, 40] }, "themes": { "base": { "fond": [255, 255, 255], "titre": [90, 90, 90], "annee": [60, 60, 60], "trait": [85, 85, 85], "grille": [190, 190, 190], "weekend": [252, 226, 226], "weekend_entete": [248, 208, 208], "entete": null, "entete_txt": [85, 85, 85], "entete_txt_we": [175, 75, 75], "hors_mois": null, "chiffre": [80, 80, 80], "chiffre_we": [175, 75, 75], "txt": [35, 35, 35], "txt_doux": [95, 95, 95], "txt_repos": [150, 150, 150], "gros": [140, 80, 25] }, "liste": { "Classique": {}, "Bleu moderne": { "titre": [31, 78, 121], "annee": [31, 78, 121], "trait": [31, 78, 121], "grille": [200, 212, 226], "weekend": [234, 241, 250], "weekend_entete": [21, 58, 95], "entete": [31, 78, 121], "entete_txt": [255, 255, 255], "entete_txt_we": [255, 210, 120], "hors_mois": [246, 248, 251], "chiffre": [31, 78, 121], "chiffre_we": [200, 110, 30], "gros": [31, 78, 121] }, "Minimal": { "titre": [40, 40, 40], "annee": [120, 120, 120], "trait": [40, 40, 40], "grille": [225, 225, 225], "weekend": [245, 245, 245], "weekend_entete": [255, 255, 255], "entete_txt": [120, 120, 120], "entete_txt_we": [120, 120, 120], "chiffre": [40, 40, 40], "chiffre_we": [40, 40, 40], "gros": [70, 70, 70] }, "Contraste (impression)": { "titre": [0, 0, 0], "annee": [0, 0, 0], "trait": [0, 0, 0], "grille": [60, 60, 60], "weekend": [255, 246, 190], "weekend_entete": [255, 230, 120], "entete_txt": [0, 0, 0], "entete_txt_we": [0, 0, 0], "chiffre": [0, 0, 0], "chiffre_we": [0, 0, 0], "txt": [0, 0, 0], "txt_doux": [40, 40, 40], "txt_repos": [90, 90, 90], "gros": [0, 0, 0] }, "Vert sauge": { "titre": [62, 99, 72], "annee": [62, 99, 72], "trait": [62, 99, 72], "grille": [200, 216, 204], "weekend": [232, 242, 234], "weekend_entete": [62, 99, 72], "entete": [94, 135, 104], "entete_txt": [255, 255, 255], "entete_txt_we": [255, 255, 255], "chiffre": [62, 99, 72], "chiffre_we": [160, 90, 60], "gros": [62, 99, 72] }, "S\xE9pia": { "fond": [253, 248, 238], "titre": [120, 84, 50], "annee": [120, 84, 50], "trait": [120, 84, 50], "grille": [222, 205, 180], "weekend": [246, 232, 212], "weekend_entete": [236, 214, 184], "entete_txt": [120, 84, 50], "entete_txt_we": [160, 70, 40], "hors_mois": [247, 240, 228], "chiffre": [110, 80, 50], "chiffre_we": [160, 70, 40], "txt": [60, 42, 25], "txt_doux": [115, 90, 65], "txt_repos": [165, 140, 115], "gros": [140, 70, 30] }, "Sombre": { "fond": [32, 34, 38], "titre": [200, 205, 212], "annee": [170, 175, 185], "trait": [150, 155, 165], "grille": [70, 74, 82], "weekend": [58, 40, 44], "weekend_entete": [78, 48, 54], "entete": [45, 48, 54], "entete_txt": [220, 222, 228], "entete_txt_we": [240, 150, 150], "hors_mois": [26, 27, 30], "chiffre": [215, 218, 224], "chiffre_we": [240, 150, 150], "txt": [235, 236, 240], "txt_doux": [180, 184, 190], "txt_repos": [130, 134, 140], "gros": [255, 190, 110] } } }, "_lisezmoi_mail": "Bo\xEEtes mail propos\xE9es dans les r\xE9glages \xAB Commandes par mail \xBB (PC et Android) : choisir le fournisseur remplit le serveur IMAP (SSL) ; il est aussi reconnu d'apr\xE8s le domaine de l'adresse. Aide affich\xE9e sous la liste.", "fournisseurs_mail": [{ "id": "free", "nom": "Free", "serveur": "imap.free.fr", "port": 993, "smtp": "smtp.free.fr", "port_smtp": 465, "domaines": ["free.fr", "freesbee.fr", "libertysurf.fr"], "aide": "Adresse compl\xE8te et mot de passe habituel de la bo\xEEte Free." }, { "id": "orange", "nom": "Orange / Wanadoo", "serveur": "imap.orange.fr", "port": 993, "smtp": "smtp.orange.fr", "port_smtp": 465, "domaines": ["orange.fr", "wanadoo.fr"], "aide": "Mot de passe de la bo\xEEte Orange. Si la connexion est refus\xE9e : dans l'Espace client Orange, autorisez l'acc\xE8s des logiciels de messagerie (IMAP) ou cr\xE9ez le mot de passe d\xE9di\xE9 qu'il propose." }, { "id": "sfr", "nom": "SFR / Neuf", "serveur": "imap.sfr.fr", "port": 993, "smtp": "smtp.sfr.fr", "port_smtp": 465, "domaines": ["sfr.fr", "neuf.fr", "cegetel.net", "club-internet.fr"], "aide": "Adresse compl\xE8te et mot de passe habituel de la bo\xEEte SFR." }, { "id": "bbox", "nom": "Bouygues Telecom (Bbox)", "serveur": "imap.bbox.fr", "port": 993, "smtp": "smtp.bbox.fr", "port_smtp": 465, "domaines": ["bbox.fr"], "aide": "Adresse compl\xE8te et mot de passe habituel de la bo\xEEte Bbox." }, { "id": "laposte", "nom": "La Poste (laposte.net)", "serveur": "imap.laposte.net", "port": 993, "smtp": "smtp.laposte.net", "port_smtp": 465, "domaines": ["laposte.net"], "aide": "Adresse compl\xE8te et mot de passe habituel. Si la connexion est refus\xE9e : dans les r\xE9glages de laposte.net, autorisez l'acc\xE8s par un logiciel de messagerie." }, { "id": "gmail", "nom": "Gmail", "serveur": "imap.gmail.com", "port": 993, "smtp": "smtp.gmail.com", "port_smtp": 465, "domaines": ["gmail.com", "googlemail.com"], "aide": "Mot de passe d'application obligatoire (le mot de passe Google habituel est refus\xE9) : Compte Google \u203A S\xE9curit\xE9 \u203A Validation en deux \xE9tapes (\xE0 activer) \u203A Mots de passe des applications." }, { "id": "yahoo", "nom": "Yahoo", "serveur": "imap.mail.yahoo.com", "port": 993, "smtp": "smtp.mail.yahoo.com", "port_smtp": 465, "domaines": ["yahoo.fr", "yahoo.com", "ymail.com", "rocketmail.com"], "aide": "Mot de passe d'application obligatoire : Compte Yahoo \u203A S\xE9curit\xE9 du compte \u203A G\xE9n\xE9rer un mot de passe d'application." }, { "id": "icloud", "nom": "iCloud (Apple)", "serveur": "imap.mail.me.com", "port": 993, "smtp": "smtp.mail.me.com", "port_smtp": 587, "domaines": ["icloud.com", "me.com", "mac.com"], "aide": "Mot de passe d'application obligatoire : account.apple.com \u203A Connexion et s\xE9curit\xE9 \u203A Mots de passe pour app." }, { "id": "gmx", "nom": "GMX", "serveur": "imap.gmx.net", "port": 993, "smtp": "mail.gmx.net", "port_smtp": 587, "domaines": ["gmx.fr", "gmx.com", "gmx.net", "gmx.de"], "aide": "Mot de passe habituel. Activez d'abord l'acc\xE8s POP3/IMAP dans les param\xE8tres de la bo\xEEte GMX." }, { "id": "infomaniak", "nom": "Infomaniak (ik.me)", "serveur": "mail.infomaniak.com", "port": 993, "smtp": "mail.infomaniak.com", "port_smtp": 465, "domaines": ["ik.me", "etik.com", "ikmail.com"], "aide": "Cr\xE9ez un mot de passe d'appareil dans les r\xE9glages de l'adresse (Infomaniak Mail) et utilisez-le ici." }, { "id": "autre", "nom": "Autre fournisseur", "serveur": "", "port": 993, "smtp": "", "port_smtp": 465, "domaines": [], "aide": "Indiquez le serveur IMAP de votre fournisseur (connexion s\xE9curis\xE9e SSL, port 993 en g\xE9n\xE9ral) et, pour envoyer les confirmations, son serveur SMTP (port 465 en SSL, ou 587 avec STARTTLS) : ils figurent dans son aide \xAB configurer un logiciel de messagerie \xBB." }], "mail_non_pris_en_charge": { "domaines": ["outlook.fr", "outlook.com", "hotmail.fr", "hotmail.com", "live.fr", "live.com", "msn.com", "proton.me", "protonmail.com", "pm.me"], "message": "Cette bo\xEEte ne peut pas \xEAtre relev\xE9e : Microsoft (Outlook, Hotmail, Live) exige une connexion \xAB Se connecter avec Microsoft \xBB et Proton Mail n'a pas d'acc\xE8s IMAP direct. Faites suivre automatiquement les commandes vers une autre bo\xEEte (Free, Orange, Gmail\u2026) et indiquez celle-ci." }, "_lisezmoi_contrairement": "Bulletin \xAB Contrairement \xBB (reconnu \xE0 son nom de fichier) : ses jours modifi\xE9s ont le num\xE9ro en violet (couleur_modifie : clair = sur une case claire, sombre = sur une case fonc\xE9e), et un avis jaune \xE9crit en rouge reste affich\xE9 jusqu'\xE0 \xAB Valider \xBB.", "contrairement": { "mot": "contrairement", "couleur_modifie": { "clair": [123, 31, 162], "sombre": [225, 180, 255] }, "avis_fond": [255, 245, 157], "avis_texte": [198, 40, 40] }, "_lisezmoi_confirmation": "Message de confirmation de r\xE9ception envoy\xE9 \xE0 l'exp\xE9diteur d'une commande (bouton \xAB Confirmer la r\xE9ception \xBB). Valeurs par d\xE9faut, modifiables dans les r\xE9glages. Champs remplac\xE9s : {type} (commande / contrairement), {debut}, {fin}, {edition}, {agent}, {fichier}.", "confirmation": { "sujet": "Bien re\xE7u : {type} du {debut} au {fin}", "corps": "Bonjour,\n\nJe vous confirme la bonne r\xE9ception de la {type} du {debut} au {fin} (\xE9dition du {edition}).\n\nCordialement,\n{agent}" }, "_lisezmoi_fiscal": "Simulation frais r\xE9els / abattement de 10 % (section Imp\xF4ts, PC et t\xE9l\xE9phone). Param\xE8tres officiels les plus r\xE9cents (d\xE9claration 2026 sur les revenus 2025) : \xE0 mettre \xE0 jour chaque ann\xE9e. bareme_ir : [plafond de la tranche par part (null = au-del\xE0), taux] ; bareme_km : par puissance (CV, 7 = 7 CV et plus), [jusqu'\xE0 d km (null = au-del\xE0), coefficient, montant fixe] ; voiture \xE9lectrique : major\xE9e de 20 %.", "fiscal": { "revenus": 2025, "abattement": { "taux": 0.1, "minimum": 509, "maximum": 14555 }, "repas_domicile": 5.45, "distance_max_aller": 40, "bareme_ir": [[11600, 0], [29579, 0.11], [84577, 0.3], [181917, 0.41], [null, 0.45]], "bareme_km": { "3": [[5e3, 0.529, 0], [2e4, 0.316, 1065], [null, 0.37, 0]], "4": [[5e3, 0.606, 0], [2e4, 0.34, 1330], [null, 0.407, 0]], "5": [[5e3, 0.636, 0], [2e4, 0.357, 1395], [null, 0.427, 0]], "6": [[5e3, 0.665, 0], [2e4, 0.374, 1457], [null, 0.447, 0]], "7": [[5e3, 0.697, 0], [2e4, 0.394, 1515], [null, 0.47, 0]] }, "majoration_electrique": 0.2 } };
+window.VERSION_APPLI = "2.21.0";
 (function() {
   "use strict";
   if (!Promise.withResolvers) Promise.withResolvers = function() {
@@ -1634,6 +1653,59 @@ window.VERSION_APPLI = "2.20.1";
       sansKm: detail.filter((x) => x.km === null).length
     };
   }
+  const FISC = REGLES.fiscal || null;
+  const euros = (x) => Math.floor(x + 0.5);
+  function kmRetenus(k, plafonner) {
+    const max = FISC && plafonner ? 2 * FISC.distance_max_aller : Infinity;
+    return Math.round(k.detail.reduce((a, x) => a + (x.km === null ? 0 : Math.min(x.km, max)), 0) * 10) / 10;
+  }
+  function baremeKm(km, cv, electrique) {
+    if (!FISC || !(km > 0)) return 0;
+    const l = FISC.bareme_km[String(Math.min(7, Math.max(3, Math.round(+cv || 5))))];
+    const t = l.find((x) => x[0] === null || km <= x[0]);
+    return euros((km * t[1] + t[2]) * (electrique ? 1 + FISC.majoration_electrique : 1));
+  }
+  function impotBareme(revenu, parts) {
+    const p = Math.max(1, +parts || 1), q = Math.max(0, revenu) / p;
+    let imp = 0, bas = 0, tmi = 0;
+    for (const [plafond, taux] of FISC.bareme_ir) {
+      const haut = plafond === null ? Infinity : plafond;
+      if (q > bas) {
+        imp += (Math.min(q, haut) - bas) * taux;
+        tmi = taux;
+      }
+      bas = haut;
+    }
+    return { impot: euros(imp * p), tmi };
+  }
+  function simulerFraisReels(o) {
+    const n = (v) => Math.max(0, +String(v === void 0 || v === null ? "" : v).replace(",", ".") || 0);
+    const salaire = n(o.salaire), allocations = n(o.allocations), a = FISC.abattement;
+    const abattement = salaire ? euros(Math.min(salaire, Math.min(a.maximum, Math.max(a.minimum, salaire * a.taux)))) : 0;
+    const fraisKm = baremeKm(n(o.km), o.cv, !!o.electrique);
+    const fraisRepas = euros(n(o.nbRepas) * Math.max(0, n(o.prixRepas) - FISC.repas_domicile));
+    const autres = euros(n(o.autres)), frais = fraisKm + fraisRepas + autres;
+    const imposableForfait = Math.max(0, euros(salaire) - abattement), imposableReel = Math.max(0, euros(salaire + allocations) - frais);
+    const f = impotBareme(imposableForfait, o.parts), r = impotBareme(imposableReel, o.parts);
+    return {
+      revenus: FISC.revenus,
+      salaire: euros(salaire),
+      allocations: euros(allocations),
+      abattement,
+      fraisKm,
+      fraisRepas,
+      autres,
+      frais,
+      imposableForfait,
+      imposableReel,
+      impotForfait: f.impot,
+      impotReel: r.impot,
+      tmi: f.tmi,
+      gain: f.impot - r.impot,
+      seuil: abattement + euros(allocations),
+      avantageux: imposableReel < imposableForfait
+    };
+  }
   const NON_CLASSE = "Non class\xE9";
   const normTxt = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
   const titre = (s) => String(s || "").trim().toLowerCase().replace(/(^|[\s\-'’(])(\S)/g, (m, a, b) => a + b.toUpperCase());
@@ -1874,6 +1946,10 @@ window.VERSION_APPLI = "2.20.1";
     recapAnnee,
     recapKm,
     kmNombre,
+    kmRetenus,
+    baremeKm,
+    impotBareme,
+    simulerFraisReels,
     statsLieux,
     normTxt,
     NON_CLASSE,
@@ -5708,6 +5784,59 @@ window.VERSION_APPLI = "2.20.1";
       n.aller = d;
     });
   });
+  const SIM_CHAMPS = { salaire: "#sim-salaire", allocations: "#sim-alloc", cv: "#sim-cv", parts: "#sim-parts", prixRepas: "#sim-prix", nbRepas: "#sim-nbrepas", autres: "#sim-autres" };
+  const regSim = () => E.impots && E.impots.sim || {};
+  const eur = (n) => fmtKm(n) + " \u20AC";
+  function rendreSimulation(r, k) {
+    const o = regSim();
+    for (const [c, id] of Object.entries(SIM_CHAMPS)) if (document.activeElement !== $(id)) $(id).value = o[c] === void 0 || o[c] === null ? c === "cv" ? "5" : "" : String(o[c]);
+    $("#sim-elec").checked = !!o.electrique;
+    $("#sim-plafond").checked = o.plafonner !== false;
+    const z = $("#sim-resultat");
+    z.replaceChildren();
+    if (!M.simulerFraisReels) return;
+    if (!(+String(o.salaire || "").replace(",", ".") > 0)) {
+      z.append(el("p", { class: "discret", style: "margin:0", text: "Indiquez le salaire net imposable de l'ann\xE9e pour lancer la simulation." }));
+      $("#sim-note").textContent = "";
+      return;
+    }
+    const km = M.kmRetenus(k, o.plafonner !== false), nbRepas = o.nbRepas === void 0 || o.nbRepas === "" || o.nbRepas === null ? r.travailles : o.nbRepas;
+    const x = M.simulerFraisReels(__spreadProps(__spreadValues({}, o), { km, nbRepas, cv: o.cv || 5 }));
+    const verdict = x.avantageux ? "Frais r\xE9els plus avantageux : environ ".concat(eur(x.gain), " d'imp\xF4t en moins.") : x.imposableReel === x.imposableForfait ? "\xC9galit\xE9 : les deux reviennent au m\xEAme." : "L'abattement de 10 % reste plus avantageux (".concat(eur(-x.gain), " d'imp\xF4t en moins qu'aux frais r\xE9els).");
+    const ligne = (a, b, gras) => el("tr", {}, el("td", { text: a }), el("td", { class: "n", style: gras ? "font-weight:700" : "", text: b }));
+    z.append(el("p", { class: "verdict " + (x.avantageux ? "ok" : ""), text: verdict }), el("table", {}, el(
+      "tbody",
+      {},
+      ligne("Abattement automatique de 10 %", eur(x.abattement), true),
+      ligne("Trajets : ".concat(fmtKm(km), " km").concat(k.parJour === null && !k.forces ? " (indiquez les km ci-dessus)" : "", ", ").concat({ 3: "3 CV et moins", 7: "7 CV et plus" }[o.cv] || (o.cv || 5) + " CV").concat(o.electrique ? ", \xE9lectrique" : ""), eur(x.fraisKm)),
+      ligne("Repas : ".concat(fmtKm(+nbRepas || 0), " \xD7 (prix \u2212 ").concat(String(5.45).replace(".", ","), " \u20AC)"), eur(x.fraisRepas)),
+      ligne("Autres frais", eur(x.autres)),
+      ligne("Frais r\xE9els d\xE9ductibles", eur(x.frais), true),
+      ligne("Allocations exon\xE9r\xE9es ajout\xE9es au revenu", eur(x.allocations)),
+      ligne("Les frais r\xE9els doivent d\xE9passer", eur(x.seuil)),
+      ligne("Revenu imposable avec l'abattement", eur(x.imposableForfait)),
+      ligne("Revenu imposable aux frais r\xE9els", eur(x.imposableReel)),
+      ligne("Imp\xF4t estim\xE9 avec l'abattement (".concat(String(+String(o.parts || 1).replace(",", ".") || 1).replace(".", ","), " part").concat((+String(o.parts || 1).replace(",", ".") || 1) > 1 ? "s" : "", ")"), eur(x.impotForfait)),
+      ligne("Imp\xF4t estim\xE9 aux frais r\xE9els", eur(x.impotReel), true)
+    )));
+    $("#sim-note").textContent = "Estimation avec les bar\xE8mes officiels des revenus ".concat(x.revenus, " (les plus r\xE9cents), sans d\xE9cote, r\xE9ductions ni cr\xE9dits d'imp\xF4t ; tranche marginale ").concat(Math.round(x.tmi * 100), " %. Pour d\xE9clarer : total des frais r\xE9els dans la case des frais r\xE9els, allocations ajout\xE9es au salaire ; gardez les justificatifs 3 ans. Le simulateur d'impots.gouv.fr fait foi.");
+  }
+  function majSim(f) {
+    const o = __spreadValues({}, regSim());
+    f(o);
+    E.impots = __spreadProps(__spreadValues({}, E.impots || {}), { sim: o });
+    Stock.marquer([], true);
+    rendreImpots();
+  }
+  for (const [c, id] of Object.entries(SIM_CHAMPS)) $(id).addEventListener("change", (e) => majSim((o) => {
+    o[c] = e.target.value.trim();
+  }));
+  $("#sim-elec").addEventListener("change", (e) => majSim((o) => {
+    o.electrique = e.target.checked;
+  }));
+  $("#sim-plafond").addEventListener("change", (e) => majSim((o) => {
+    o.plafonner = e.target.checked;
+  }));
   function copierTexte(t) {
     const fin = (ok) => toast(ok ? "R\xE9sum\xE9 copi\xE9 : collez-le o\xF9 vous voulez." : "Copie impossible sur cet appareil.");
     try {
@@ -5733,6 +5862,7 @@ window.VERSION_APPLI = "2.20.1";
     $("#impots-couverture").textContent = r.sansCommande ? "".concat(r.sansCommande, " jour").concat(r.sansCommande > 1 ? "s" : "", " sans commande dans la p\xE9riode : \xAB V\xE9rifier que l'ann\xE9e est compl\xE8te \xBB les liste et les cherche dans la bo\xEEte mail.") : "Planning complet : tous les jours de la p\xE9riode ont une commande.";
     $("#impots-couverture").className = r.sansCommande ? "ko" : "ok";
     const k = rendreKm(r);
+    rendreSimulation(r, k);
     const t = $("#impots-mois");
     t.replaceChildren();
     t.append(el("thead", {}, el("tr", {}, ...["Mois", "Travaill\xE9s", "Km", "Gr\xE8ve", "Repos", "Sans cde"].map((x) => el("th", { text: x })))));
