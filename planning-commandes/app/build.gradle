@@ -1,0 +1,89 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'fr.planning.commandes'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "fr.planning.commandes"
+        minSdk 23
+        targetSdk 34
+        // numéro de version = numéro de fabrication GitHub (chaque mise à jour s'installe par-dessus)
+        versionCode Integer.parseInt(System.getenv("GITHUB_RUN_NUMBER") ?: "1")
+        // nom de version = numéro du projet (pc/VERSION, ex. « 2.0.0 ») + numéro de fabrication
+        def fichierVersion = file("../pc/VERSION")
+        def versionProjet = fichierVersion.exists() ? fichierVersion.text.trim() : "dev"
+        versionName versionProjet + " (" + (System.getenv("GITHUB_RUN_NUMBER") ?: "0") + ")"
+        // dépôt GitHub où l'appli cherche les nouvelles versions : le dépôt public des mises à jour
+        // (DEPOT_MAJ, ex. « pseudo/planning-commandes-maj », donné par la recette), sinon le dépôt du code
+        resValue "string", "depot_github", (System.getenv("DEPOT_MAJ") ?: System.getenv("GITHUB_REPOSITORY") ?: "")
+    }
+
+    // Deux variantes, fabriquées ensemble par GitHub (même code, même clé, même planning) :
+    //   manuel : la version habituelle, SANS mail (bulletins ajoutés à la main / « Partager »)  → PlanningCommandes.apk
+    //   mail   : en plus, récupère les commandes dans la boîte mail (IMAP, Free)               → PlanningCommandes-mail.apk
+    // Même applicationId : on passe de l'une à l'autre en installant par-dessus, sans perdre le planning.
+    flavorDimensions = ["version"]
+    productFlavors {
+        manuel {
+            dimension "version"
+            buildConfigField "boolean", "RELEVE_MAIL", "false"
+            buildConfigField "boolean", "LECTURE", "false"
+            resValue "string", "nom_apk", "PlanningCommandes.apk"
+            resValue "string", "nom_appli", "Planning Commandes"
+        }
+        mail {
+            dimension "version"
+            buildConfigField "boolean", "RELEVE_MAIL", "true"
+            buildConfigField "boolean", "LECTURE", "false"
+            resValue "string", "nom_apk", "PlanningCommandes-mail.apk"
+            resValue "string", "nom_appli", "Planning Commandes"
+        }
+        // lecture : pour un proche (conjoint…) qui ne fait que CONSULTER le planning, reçu tout seul
+        // (partage chiffré déposé dans un kDrive par l'application principale). Application distincte (autre
+        // applicationId) : elle s'installe à côté des deux autres sans les remplacer.
+        lecture {
+            dimension "version"
+            applicationIdSuffix ".lecture"
+            buildConfigField "boolean", "RELEVE_MAIL", "false"
+            buildConfigField "boolean", "LECTURE", "true"
+            resValue "string", "nom_apk", "PlanningCommandes-lecture.apk"
+            resValue "string", "nom_appli", "Planning (lecture)"
+        }
+    }
+    buildFeatures {
+        buildConfig true
+    }
+
+    // Clé de signature fixe : les mises à jour s'installent sans effacer le planning.
+    // La clé et son mot de passe NE SONT PAS dans le dépôt (public) : ce sont des « secrets » GitHub
+    // (KEYSTORE_BASE64, KEYSTORE_PASSWORD), que la recette transmet par KEYSTORE_FILE et KEYSTORE_PASSWORD.
+    signingConfigs {
+        release {
+            storeFile file(System.getenv("KEYSTORE_FILE") ?: "planning.keystore")
+            storePassword System.getenv("KEYSTORE_PASSWORD") ?: ""
+            keyAlias "planning"
+            keyPassword System.getenv("KEYSTORE_PASSWORD") ?: ""
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.11.0'
+}
