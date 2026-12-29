@@ -7,6 +7,10 @@ Numéro de version : **MAJEUR.MINEUR.CORRECTIF**
 
 Chaque version existe pour le téléphone (`PlanningCommandes.apk` manuelle, `PlanningCommandes-mail.apk`, et depuis 2.9.0 `PlanningCommandes-lecture.apk` pour un proche) et pour Windows (`PlanningPDF.exe` manuelle, `PlanningPDF-mail.exe`). Le « numéro de fabrication » (N) est celui de GitHub ; chaque fabrication est gardée sur la page Releases (« Version X.Y.Z (fabrication N) »).
 
+## 2.23.1 — 29 décembre 2026
+
+**Correction (téléphone)** : dans Impôts › 4. Vérifier et exporter, le bouton « Vérifier que l'année est complète » affichait « Erreur de l'application » (un élément de la page avait disparu lors de la réorganisation 2.23.0). Le PC n'était pas touché.
+
 ## 2.23.0 — 29 décembre 2026
 
 **Impôts réorganisé, intitulés modifiables (PC et Android)**
