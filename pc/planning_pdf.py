@@ -2860,6 +2860,75 @@ def fmt_km(n):
 
 
 # ---------------------------------------------------------------------------
+#  Impôts : distance domicile → gare d'attache calculée en ligne (Géoplateforme de l'IGN, service public, sans clé)
+#  géocodage : data.geopf.fr/geocodage/search (adresse : index address ; gare : index poi) ;
+#  itinéraire : data.geopf.fr/navigation/itineraire (voiture, chemin le plus court, en km). Même logique que le téléphone.
+# ---------------------------------------------------------------------------
+GEOPF = "https://data.geopf.fr"
+
+
+def _lire_json_geo(adresse):
+    try:
+        with _ouvrir_url(adresse, delai=20) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except _Absent:
+        raise OSError("lieu introuvable")
+    except OSError as ex:
+        raise OSError(str(ex).replace("GitHub", "le service de cartographie (IGN)"))
+    except ValueError:
+        raise OSError("réponse illisible du service de cartographie (IGN)")
+
+
+def _q(texte):
+    import urllib.parse
+    return urllib.parse.quote(texte.strip())
+
+
+def choisir_gare(features):
+    """Parmi les lieux trouvés, la gare : catégorie ou nom contenant « gare », sinon le premier."""
+    for f in features:
+        p = f.get("properties") or {}
+        cats = p.get("category") or []
+        cats = cats if isinstance(cats, list) else [cats]
+        if any("gare" in norm_txt(c).lower() for c in cats) or norm_txt(p.get("toponym") or "").startswith("GARE"):
+            return f
+    return features[0] if features else None
+
+
+def libelle_lieu(f):
+    p = f.get("properties") or {}
+    if p.get("label"):
+        return p["label"]
+    ville = p.get("city") or []
+    ville = ville[0] if isinstance(ville, list) and ville else (ville if isinstance(ville, str) else "")
+    nom = p.get("toponym") or (p.get("name")[0] if isinstance(p.get("name"), list) and p.get("name") else "")
+    return f"{nom} ({ville})" if ville and norm_txt(ville) not in norm_txt(nom) else nom
+
+
+def calculer_distance(domicile, gare, lire=None):
+    """Distance routière domicile → gare d'attache (un trajet, chemin le plus court).
+    Renvoie {km, minutes, depart, arrivee} (libellés des lieux trouvés, à vérifier). Lève OSError."""
+    lire = lire or _lire_json_geo
+    if not domicile.strip() or not gare.strip():
+        raise OSError("indiquez votre domicile et votre gare d'attache")
+    d = (lire(f"{GEOPF}/geocodage/search?q={_q(domicile)}&index=address&limit=1").get("features") or [])
+    if not d:
+        raise OSError(f"domicile « {domicile} » introuvable")
+    qg = gare if "gare" in gare.lower() else "gare " + gare
+    g = choisir_gare(lire(f"{GEOPF}/geocodage/search?q={_q(qg)}&index=poi&limit=10").get("features") or [])
+    if not g:
+        raise OSError(f"gare « {gare} » introuvable")
+    a, b = d[0]["geometry"]["coordinates"], g["geometry"]["coordinates"]
+    it = lire(f"{GEOPF}/navigation/itineraire?resource=bdtopo-osrm&start={a[0]},{a[1]}&end={b[0]},{b[1]}"
+              "&profile=car&optimization=shortest&distanceUnit=kilometer&timeUnit=minute&getSteps=false")
+    km = it.get("distance")
+    if not isinstance(km, (int, float)):
+        raise OSError("itinéraire impossible à calculer")
+    return {"km": math.floor(km * 10 + 0.5) / 10, "minutes": int(math.floor((it.get("duration") or 0) + 0.5)),
+            "depart": libelle_lieu(d[0]), "arrivee": libelle_lieu(g)}
+
+
+# ---------------------------------------------------------------------------
 #  Impôts : frais réels ou abattement de 10 % ? (même calcul que simulerFraisReels du mobile)
 #  Paramètres officiels : regles.json « fiscal ».
 # ---------------------------------------------------------------------------
@@ -6059,10 +6128,12 @@ def lancer_interface():
             l_km_info = ttk.Label(fk, foreground="#555", wraplength=500)
             l_km_info.grid(row=4, column=0, columnspan=3, sticky="w")
             ttk.Button(fk, text="Détail par jour…", command=lambda: detail_jours()).grid(row=5, column=0, sticky="w", pady=(8, 0))
+            ttk.Button(fk, text="Calculer la distance…", command=lambda: calculer_dist()).grid(row=1, column=2, sticky="w", padx=(8, 0), pady=(4, 0))
 
             def reg_km():
                 k = lire_prefs().get("impots_km") or {}
-                return {"gare": k.get("gare") or "", "aller": k.get("aller", ""), "jour": dict(k.get("jour") or {})}
+                return {"gare": k.get("gare") or "", "aller": k.get("aller", ""), "jour": dict(k.get("jour") or {}),
+                        "domicile": k.get("domicile") or ""}
 
             def maj_km(f, rendre=True):
                 k = reg_km()
@@ -6088,6 +6159,84 @@ def lancer_interface():
             e_gare.bind("<Return>", valider_gare)
             e_aller.bind("<FocusOut>", valider_aller)
             e_aller.bind("<Return>", valider_aller)
+
+            def calculer_dist():
+                """Distance domicile → gare d'attache calculée en ligne (IGN), puis reportée dans les km."""
+                import threading
+                d = tk.Toplevel(fen)
+                d.title("Calculer la distance domicile – gare d'attache")
+                d.transient(fen)
+                g = ttk.Frame(d, padding=12)
+                g.pack(fill="both", expand=True)
+                k0 = lire_prefs().get("impots_km") or {}
+                ttk.Label(g, text="Votre domicile (adresse, ou au moins la commune)").grid(row=0, column=0, sticky="w")
+                v_dom = tk.StringVar(value=k0.get("domicile") or "")
+                e_dom = ttk.Entry(g, textvariable=v_dom, width=50)
+                e_dom.grid(row=1, column=0, sticky="we", pady=(0, 6))
+                ttk.Label(g, text="Gare d'attache (nom de la gare ou de la commune)").grid(row=2, column=0, sticky="w")
+                v_gare2 = tk.StringVar(value=k0.get("gare") or v_gare.get())
+                ttk.Entry(g, textvariable=v_gare2, width=50).grid(row=3, column=0, sticky="we", pady=(0, 6))
+                ttk.Label(g, foreground="#555", wraplength=460, justify="left", text=(
+                    "Le trajet routier le plus court est calculé par le service public de cartographie de l'IGN "
+                    "(Géoplateforme) : l'adresse lui est envoyée pour ce calcul seulement. Vérifiez les lieux trouvés.")).grid(
+                    row=4, column=0, sticky="w")
+                l_res = ttk.Label(g, wraplength=460, justify="left", font=("", 10, "bold"))
+                l_res.grid(row=5, column=0, sticky="w", pady=(8, 4))
+                bb = ttk.Frame(g)
+                bb.grid(row=6, column=0, sticky="we")
+                b_calc = ttk.Button(bb, text="Calculer")
+                b_calc.pack(side="left")
+                b_util = ttk.Button(bb, text="Utiliser cette distance", state="disabled")
+                b_util.pack(side="left", padx=6)
+                ttk.Button(bb, text="Fermer", command=d.destroy).pack(side="right")
+                res = {}
+
+                def lancer(_e=None):
+                    b_calc.config(state="disabled")
+                    b_util.config(state="disabled")
+                    l_res.config(text="Calcul en cours…", foreground="#555")
+                    dom, gare = v_dom.get(), v_gare2.get()
+
+                    def travail():
+                        try:
+                            r, err = calculer_distance(dom, gare), None
+                        except OSError as ex:
+                            r, err = None, str(ex)
+                        except Exception as ex:                 # réponse inattendue
+                            r, err = None, f"{type(ex).__name__} : {ex}"
+                        self.after(0, lambda: fini(r, err))
+                    threading.Thread(target=travail, daemon=True).start()
+
+                def fini(r, err):
+                    if not d.winfo_exists():
+                        return
+                    b_calc.config(state="normal")
+                    if err:
+                        l_res.config(text=f"Calcul impossible : {err}. Vous pouvez aussi saisir les km à la main.", foreground="#c00000")
+                        return
+                    res.update(r)
+                    l_res.config(foreground="#1b7a3a", text=(
+                        f"De : {r['depart']}\nÀ : {r['arrivee']}\nTrajet le plus court : {fmt_km(r['km'])} km"
+                        + (f" (environ {r['minutes']} min)" if r["minutes"] else "")
+                        + f", soit {fmt_km(2 * r['km'])} km aller-retour par jour travaillé."))
+                    b_util.config(state="normal", text=f"Utiliser {fmt_km(r['km'])} km")
+
+                def utiliser():
+                    if not res:
+                        return
+
+                    def f(k):
+                        k["aller"] = res["km"]
+                        k["gare"] = v_gare2.get().strip()
+                        k["domicile"] = v_dom.get().strip()
+                    maj_km(f)
+                    d.destroy()
+
+                b_calc.config(command=lancer)
+                b_util.config(command=utiliser)
+                e_dom.focus_set()
+                d.bind("<Return>", lancer)
+                d.bind("<Escape>", lambda e: d.destroy())
 
             def detail_jours():
                 d = tk.Toplevel(fen)

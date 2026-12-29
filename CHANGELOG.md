@@ -7,6 +7,14 @@ Numéro de version : **MAJEUR.MINEUR.CORRECTIF**
 
 Chaque version existe pour le téléphone (`PlanningCommandes.apk` manuelle, `PlanningCommandes-mail.apk`, et depuis 2.9.0 `PlanningCommandes-lecture.apk` pour un proche) et pour Windows (`PlanningPDF.exe` manuelle, `PlanningPDF-mail.exe`). Le « numéro de fabrication » (N) est celui de GitHub ; chaque fabrication est gardée sur la page Releases (« Version X.Y.Z (fabrication N) »).
 
+## 2.22.0 — 29 décembre 2026
+
+**Impôts : distance domicile – gare d'attache calculée automatiquement (PC et Android)**
+- Dans Impôts › Kilomètres, bouton **Calculer la distance en ligne** (PC : « Calculer la distance… »).
+- On indique son domicile (adresse, ou au moins la commune) et sa gare d'attache. L'application trouve les deux lieux et calcule le trajet routier le plus court avec le service public de cartographie de l'IGN (Géoplateforme, gratuit, sans compte).
+- Elle affiche les lieux trouvés (à vérifier), la distance et le temps de trajet. **Utiliser** remplit les km : chaque jour travaillé compte ensuite l'aller-retour, et la simulation frais réels les reprend.
+- L'adresse n'est envoyée qu'à ce service, au moment du calcul. La saisie à la main reste possible.
+
 ## 2.21.0 — 29 décembre 2026
 
 **Impôts : simulation « frais réels ou abattement de 10 % ? » (PC et Android)**
