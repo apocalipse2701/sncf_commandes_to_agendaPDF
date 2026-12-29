@@ -7,6 +7,16 @@ Numéro de version : **MAJEUR.MINEUR.CORRECTIF**
 
 Chaque version existe pour le téléphone (`PlanningCommandes.apk` manuelle, `PlanningCommandes-mail.apk`, et depuis 2.9.0 `PlanningCommandes-lecture.apk` pour un proche) et pour Windows (`PlanningPDF.exe` manuelle, `PlanningPDF-mail.exe`). Le « numéro de fabrication » (N) est celui de GitHub ; chaque fabrication est gardée sur la page Releases (« Version X.Y.Z (fabrication N) »).
 
+## 2.23.0 — 29 décembre 2026
+
+**Impôts réorganisé, intitulés modifiables (PC et Android)**
+- En haut, un résumé : jours travaillés, planning complet ou non, kilomètres de l'année, réponse de la simulation frais réels.
+- Puis 4 étapes, repliables sur le téléphone (onglets sur le PC) : **1. Jours travaillés** (par mois, codes comptés), **2. Kilomètres** (domicile, gare, distance, détail par jour), **3. Frais réels ou 10 % ?** (simulation), **4. Vérifier et exporter** (année complète, copier, CSV). Chaque étape affiche son résumé.
+- **Renommer un code** (Codes comptés) : nom affiché dans Impôts seulement ; le planning et codes.txt ne changent pas.
+- **Intitulé d'un jour** : dans le détail par jour, l'intitulé (texte sous la date) se corrige avec les km ; la correction vaut aussi au planning.
+- **Domicile** modifiable directement dans l'étape Kilomètres, à côté de la gare d'attache.
+- PC : la simulation n'est plus une fenêtre à part, c'est l'onglet 3 ; la liste des codes défile.
+
 ## 2.22.0 — 29 décembre 2026
 
 **Impôts : distance domicile – gare d'attache calculée automatiquement (PC et Android)**

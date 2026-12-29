@@ -6087,13 +6087,26 @@ def lancer_interface():
             l_annee = ttk.Label(h, font=("", 13, "bold"), width=8, anchor="center")
             l_annee.pack(side="left", padx=6)
             ttk.Button(h, text=">", width=3, command=lambda: changer(1)).pack(side="left")
+            # résumé en haut, puis 4 onglets (même découpage que les étapes du téléphone)
             l_total = ttk.Label(c, font=("", 20, "bold"))
             l_total.pack(anchor="w", pady=(10, 0))
-            l_sous = ttk.Label(c, foreground="#555")
+            l_res_complet = ttk.Label(c)
+            l_res_complet.pack(anchor="w")
+            l_res_km = ttk.Label(c)
+            l_res_km.pack(anchor="w")
+            l_res_sim = ttk.Label(c)
+            l_res_sim.pack(anchor="w")
+            nb = ttk.Notebook(c)
+            nb.pack(fill="both", expand=True, pady=(10, 0))
+            t_jours, t_km, t_sim, t_outils = (ttk.Frame(nb, padding=10) for _ in range(4))
+            for t_, titre_ in ((t_jours, "1. Jours travaillés"), (t_km, "2. Kilomètres"), (t_sim, "3. Frais réels ou 10 % ?"),
+                               (t_outils, "4. Vérifier et exporter")):
+                nb.add(t_, text=f" {titre_} ")
+            l_sous = ttk.Label(t_jours, foreground="#555")
             l_sous.pack(anchor="w")
-            l_couv = ttk.Label(c, wraplength=620)
+            l_couv = ttk.Label(t_jours, wraplength=760)
             l_couv.pack(anchor="w", pady=(4, 8))
-            corps = ttk.Frame(c)
+            corps = ttk.Frame(t_jours)
             corps.pack(fill="both", expand=True)
             arbre = ttk.Treeview(corps, columns=("m", "t", "k", "g", "r", "s"), show="headings", height=13)
             for col, titre, larg in (("m", "Mois", 100), ("t", "Travaillés", 80), ("k", "Km", 70), ("g", "Grève", 55), ("r", "Repos", 55),
@@ -6102,17 +6115,45 @@ def lancer_interface():
                 arbre.column(col, width=larg, anchor="w" if col == "m" else "e")
             arbre.grid(row=0, column=0, sticky="nw")
             fc = ttk.LabelFrame(corps, text=" Codes comptés ", padding=8)
-            fc.grid(row=0, column=1, rowspan=2, sticky="nw", padx=(14, 0))
-            ttk.Label(fc, wraplength=300, foreground="#555", justify="left", text=(
+            fc.grid(row=0, column=1, sticky="nw", padx=(14, 0))
+            ttk.Label(fc, wraplength=340, foreground="#555", justify="left", text=(
                 "Par défaut, un jour compte s'il a un service avec prise et fin de service (PS / FS), hors repos et hors "
-                "grève. Cochez ou décochez un code pour le compter ou non. Un jour ne compte qu'une fois.")).pack(anchor="w")
-            liste = ttk.Frame(fc)
-            liste.pack(fill="x", pady=(6, 0))
+                "grève. Cochez ou décochez un code pour le compter ou non. Un jour ne compte qu'une fois. « Renommer » change "
+                "le nom affiché dans Impôts seulement (pas au planning).")).pack(anchor="w")
+            fcl = ttk.Frame(fc)                        # liste des codes : défilante (beaucoup de codes)
+            fcl.pack(fill="both", expand=True, pady=(6, 0))
+            can = tk.Canvas(fcl, height=300, width=380, highlightthickness=0, background=fen.cget("background"))
+            scl = ttk.Scrollbar(fcl, orient="vertical", command=can.yview)
+            can.configure(yscrollcommand=scl.set)
+            can.pack(side="left", fill="both", expand=True)
+            scl.pack(side="left", fill="y")
+            liste = ttk.Frame(can)
+            can.create_window((0, 0), window=liste, anchor="nw")
+            liste.bind("<Configure>", lambda e: can.configure(scrollregion=can.bbox("all"), width=liste.winfo_reqwidth()))
+            def molette(e):
+                if can.winfo_exists():
+                    can.yview_scroll(-1 if (getattr(e, "delta", 0) > 0 or e.num == 4) else 1, "units")
+
+            def avec_molette(_e):
+                for ev in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+                    can.bind_all(ev, molette)
+
+            def sans_molette(_e):
+                for ev in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+                    can.unbind_all(ev)
+            fcl.bind("<Enter>", avec_molette)
+            fcl.bind("<Leave>", sans_molette)
             etat = {}
+            l_verif = ttk.Label(t_outils, wraplength=700, justify="left")
             # ---- kilomètres domicile – travail
-            fk = ttk.LabelFrame(corps, text=" Kilomètres domicile – travail ", padding=8)
-            fk.grid(row=1, column=0, sticky="nwe", pady=(10, 0))
-            corps.rowconfigure(1, weight=1)
+            fdom = ttk.Frame(t_km)
+            fdom.pack(fill="x")
+            ttk.Label(fdom, text="Domicile (adresse ou commune) :").pack(side="left")
+            v_dom_km = tk.StringVar()
+            e_dom_km = ttk.Entry(fdom, textvariable=v_dom_km, width=44)
+            e_dom_km.pack(side="left", padx=(6, 0))
+            fk = ttk.Frame(t_km)
+            fk.pack(fill="both", expand=True, pady=(4, 0))
             ttk.Label(fk, text="Gare d'attache :").grid(row=0, column=0, sticky="w")
             v_gare = tk.StringVar()
             e_gare = ttk.Entry(fk, textvariable=v_gare, width=24)
@@ -6155,6 +6196,12 @@ def lancer_interface():
                 if n != reg_km()["aller"]:
                     maj_km(lambda r: r.__setitem__("aller", n))
 
+            def valider_dom(_e=None):
+                if v_dom_km.get().strip() != reg_km()["domicile"]:
+                    maj_km(lambda r: r.__setitem__("domicile", v_dom_km.get().strip()), False)
+
+            e_dom_km.bind("<FocusOut>", valider_dom)
+            e_dom_km.bind("<Return>", valider_dom)
             e_gare.bind("<FocusOut>", valider_gare)
             e_gare.bind("<Return>", valider_gare)
             e_aller.bind("<FocusOut>", valider_aller)
@@ -6170,7 +6217,7 @@ def lancer_interface():
                 g.pack(fill="both", expand=True)
                 k0 = lire_prefs().get("impots_km") or {}
                 ttk.Label(g, text="Votre domicile (adresse, ou au moins la commune)").grid(row=0, column=0, sticky="w")
-                v_dom = tk.StringVar(value=k0.get("domicile") or "")
+                v_dom = tk.StringVar(value=v_dom_km.get().strip() or k0.get("domicile") or "")
                 e_dom = ttk.Entry(g, textvariable=v_dom, width=50)
                 e_dom.grid(row=1, column=0, sticky="we", pady=(0, 6))
                 ttk.Label(g, text="Gare d'attache (nom de la gare ou de la commune)").grid(row=2, column=0, sticky="w")
@@ -6244,7 +6291,7 @@ def lancer_interface():
                 d.transient(fen)
                 g = ttk.Frame(d, padding=10)
                 g.pack(fill="both", expand=True)
-                ttk.Label(g, foreground="#555", text="Double-cliquez un jour pour changer ses km (vide = calcul automatique).").pack(anchor="w")
+                ttk.Label(g, foreground="#555", text="Double-cliquez un jour pour changer ses km ou son intitulé.").pack(anchor="w")
                 t = ttk.Treeview(g, columns=("d", "s", "k", "m"), show="headings", height=22)
                 for col, titre, larg in (("d", "Date", 110), ("s", "Services", 320), ("k", "Km A/R", 70), ("m", "", 90)):
                     t.heading(col, text=titre)
@@ -6257,7 +6304,8 @@ def lancer_interface():
                 def charger():
                     t.delete(*t.get_children())
                     for x in etat["k"]["detail"]:
-                        svc = " + ".join(nom_affiche(sv) + (f" ({sv['intitule']})" if sv.get("intitule") else "") for sv in x["services"])
+                        svc = " + ".join(nom_imp(sv) + (f" ({sv['intitule']})" if sv.get("intitule") and sv["intitule"] not in nom_imp(sv) else "")
+                                         for sv in x["services"])
                         t.insert("", "end", iid=x["date"].isoformat(), values=(
                             f"{JOURS[x['date'].weekday()][:3].capitalize()} {x['date']:%d/%m}", svc,
                             "—" if x["km"] is None else fmt_km(x["km"]), "à la main" if x["force"] else ""))
@@ -6269,24 +6317,55 @@ def lancer_interface():
                     k_ = sel[0]
                     x = next(y for y in etat["k"]["detail"] if y["date"].isoformat() == k_)
                     auto = etat["k"]["parJour"]
-                    v = simpledialog.askstring("Kilomètres", f"Km aller-retour le {x['date']:%d/%m/%Y}\n(vide = calcul automatique"
-                                               + (f" : {fmt_km(auto)} km" if auto is not None else "") + ") :",
-                                               parent=d, initialvalue=fmt_km(x["km"]).replace("\u202f", "") if x["force"] else "")
-                    if v is None:
-                        return
-                    v = v.strip()
-                    if v:
-                        n = km_nombre(v)
-                        if n is None:
-                            messagebox.showwarning("Kilomètres", "Indiquez un nombre de km.", parent=d)
+                    dj = tk.Toplevel(d)
+                    dj.title(f"{JOURS[x['date'].weekday()].capitalize()} {x['date']:%d/%m/%Y}")
+                    dj.transient(d)
+                    dj.grab_set()
+                    gj = ttk.Frame(dj, padding=12)
+                    gj.pack(fill="both", expand=True)
+                    vits = []
+                    for i_, sv in enumerate(x["services"]):
+                        ttk.Label(gj, text=f"Intitulé de {sv.get('code') or 'ce service'} (texte sous la date) :").grid(row=2 * i_, column=0, sticky="w")
+                        vi = tk.StringVar(value=sv.get("intitule") or "")
+                        ttk.Entry(gj, textvariable=vi, width=40).grid(row=2 * i_ + 1, column=0, sticky="we", pady=(0, 6))
+                        vits.append(vi)
+                    base = 2 * len(x["services"])
+                    ttk.Label(gj, text="Km aller-retour ce jour-là (vide = calcul automatique"
+                                       + (f" : {fmt_km(auto)} km" if auto is not None else "") + ") :").grid(row=base, column=0, sticky="w")
+                    vk = tk.StringVar(value=fmt_km(x["km"]).replace("\u202f", "") if x["force"] else "")
+                    ek = ttk.Entry(gj, textvariable=vk, width=12)
+                    ek.grid(row=base + 1, column=0, sticky="w")
+                    ek.focus_set()
+
+                    def ok_jour(_e=None):
+                        v = vk.get().strip()
+                        n = km_nombre(v) if v else None
+                        if v and n is None:
+                            messagebox.showwarning("Kilomètres", "Indiquez un nombre de km.", parent=dj)
                             return
-                        maj_km(lambda r: r["jour"].__setitem__(k_, n))
-                    else:
-                        maj_km(lambda r: r["jour"].pop(k_, None))
-                    charger()
-                    if t.exists(k_):
-                        t.selection_set(k_)
-                        t.see(k_)
+                        change = False                  # intitulé corrigé : modifié dans le planning
+                        for sv, vi in zip(x["services"], vits):
+                            if vi.get().strip() != (sv.get("intitule") or ""):
+                                sv["intitule"] = vi.get().strip()
+                                change = True
+                        dj.destroy()
+                        if change:
+                            self.tout_rafraichir()
+                        if v:
+                            maj_km(lambda r: r["jour"].__setitem__(k_, n))
+                        else:
+                            maj_km(lambda r: r["jour"].pop(k_, None))
+                        charger()
+                        if t.exists(k_):
+                            t.selection_set(k_)
+                            t.see(k_)
+
+                    bj = ttk.Frame(gj)
+                    bj.grid(row=base + 2, column=0, sticky="e", pady=(10, 0))
+                    ttk.Button(bj, text="Enregistrer", command=ok_jour).pack(side="left")
+                    ttk.Button(bj, text="Annuler", command=dj.destroy).pack(side="left", padx=6)
+                    dj.bind("<Return>", ok_jour)
+                    dj.bind("<Escape>", lambda e: dj.destroy())
 
                 t.bind("<Double-1>", editer)
                 t.bind("<Return>", editer)
@@ -6299,6 +6378,8 @@ def lancer_interface():
                 etat["k"] = k
                 if fen.focus_get() is not e_gare:
                     v_gare.set(reg["gare"])
+                if fen.focus_get() is not e_dom_km:
+                    v_dom_km.set(reg["domicile"])
                 if fen.focus_get() is not e_aller:
                     v_aller.set("" if reg["aller"] in ("", None) else fmt_km(km_nombre(reg["aller"]) or 0).replace("\u202f", ""))
                 if k["parJour"] is None:
@@ -6309,6 +6390,8 @@ def lancer_interface():
                                    + (" Aux impôts, la distance est limitée à 40 km par trajet, sauf justification." if k["aller"] > 40 else ""))
                 vide = k["parJour"] is None and not k["forces"]
                 l_km.config(text="" if vide else f"{fmt_km(k['total'])} km")
+                l_res_km.config(foreground="#555" if vide else "", text="Kilomètres : distance à indiquer (onglet 2)" if vide
+                                else f"{fmt_km(k['total'])} km domicile – travail")
                 n = r["travailles"]
                 l_km_info.config(text="" if vide else f"{n} jour{'s' if n > 1 else ''} travaillé{'s' if n > 1 else ''}"
                                  + (f" × {fmt_km(k['parJour'])} km" if k["parJour"] is not None else "")
@@ -6332,11 +6415,16 @@ def lancer_interface():
                               + f" · grève {r['greve']} j · dimanches {r['dimanches']} · fériés {r['feries']} · nuits {r['nuits']}"
                               + (f" · descentes de nuit {r['descentes']}" if r["descentes"] else ""))
                 if r["sansCommande"]:
-                    l_couv.config(foreground="#c00000", text=f"{r['sansCommande']} jour(s) sans commande dans la période : ajoutez les "
-                                                             "bulletins manquants pour un total juste (« Vérifier que l'année est complète… »).")
+                    l_couv.config(foreground="#c00000", text=f"{r['sansCommande']} jour(s) sans commande dans la période : onglet « 4. Vérifier "
+                                                             "et exporter » pour les lister et les chercher dans la boîte mail.")
+                    l_res_complet.config(foreground="#c00000", text=f"✕ {r['sansCommande']} jour(s) sans commande (onglet 4)")
                 else:
                     l_couv.config(foreground="#1b7a3a", text="Planning complet : tous les jours de la période ont une commande.")
+                    l_res_complet.config(foreground="#1b7a3a", text="✔ Planning complet")
+                l_verif.config(text=l_couv.cget("text"), foreground=l_couv.cget("foreground"))
                 k = remplir_km(r)
+                if etat.get("calc_sim"):
+                    etat["calc_sim"]()
                 arbre.delete(*arbre.get_children())
                 for i, m in enumerate(r["mois"]):
                     arbre.insert("", "end", values=(MOIS_LONG[i].capitalize(), m["travailles"], fmt_km(k["mois"][i]) if k["mois"][i] else "",
@@ -6351,13 +6439,35 @@ def lancer_interface():
                 for x in r["codes"]:
                     v = tk.BooleanVar(value=x["compte"])
                     det = f"{x['jours']} j · " + ("choisi par vous" if x["force"] else "avec PS / FS" if x["avecHoraires"] else "sans PS / FS")
-                    nom = x["code"] + (f" · {x['nom']}" if x["nom"] and x["nom"].upper() != x["code"] else "")
+                    nom_c = noms_impots().get(x["code"]) or x["nom"]
+                    nom = x["code"] + (f" · {nom_c}" if nom_c and nom_c.upper() != x["code"] else "")
                     f = ttk.Frame(liste)
                     f.pack(fill="x")
                     ttk.Checkbutton(f, text=f"{nom}  ({det})", variable=v,
                                     command=lambda x=x, v=v: regler(x["code"], v.get())).pack(side="left")
+                    ttk.Button(f, text="Renommer", command=lambda x=x: renommer(x)).pack(side="right")
                     if x["force"]:
                         ttk.Button(f, text="Par défaut", command=lambda x=x: regler(x["code"], None)).pack(side="right")
+
+            def noms_impots():
+                return dict(lire_prefs().get("impots_noms") or {})
+
+            def nom_imp(sv):
+                return noms_impots().get(str(sv.get("code") or "").upper()) or nom_affiche(sv)
+
+            def renommer(x):
+                v = simpledialog.askstring("Renommer le code", f"Nom du code {x['code']} dans Impôts (vide = nom d'origine « {x['nom']} ») :\n"
+                                           "Le planning et codes.txt ne changent pas.", parent=fen,
+                                           initialvalue=noms_impots().get(x["code"], ""))
+                if v is None:
+                    return
+                n = noms_impots()
+                if v.strip():
+                    n[x["code"]] = v.strip()
+                else:
+                    n.pop(x["code"], None)
+                ecrire_pref("impots_noms", n)
+                remplir()
 
             def regler(code, valeur):
                 ch = choix()
@@ -6410,7 +6520,8 @@ def lancer_interface():
                 d = dt.date(a, 1, 1)
                 while d <= r["fin"]:
                     sv = self.pl.jours.get(d) or []
-                    txt = " + ".join(nom_affiche(x) + (f" {horaire_court(x)}" if horaire_court(x) else "") for x in sv).replace(";", ",")
+                    txt = " + ".join(nom_imp(x) + (f" {horaire_court(x)}" if horaire_court(x) else "") + (f" ({x['intitule']})" if x.get("intitule") else "")
+                                     for x in sv).replace(";", ",")
                     x = par_date.get(d)
                     km = "" if not x or x["km"] is None else fmt_km(x["km"]).replace("\u202f", "")
                     lieu = "à la main" if x and x["force"] else ""
@@ -6423,14 +6534,11 @@ def lancer_interface():
 
             def simulation():
                 """Frais réels ou abattement de 10 % ? Mêmes champs et même calcul que la page Impôts du téléphone."""
-                d = tk.Toplevel(fen)
-                d.title("Frais réels ou abattement de 10 % ?")
-                d.transient(fen)
-                g = ttk.Frame(d, padding=12)
+                g = ttk.Frame(t_sim)
                 g.pack(fill="both", expand=True)
                 ttk.Label(g, foreground="#555", wraplength=560, justify="left", text=(
-                    "Compare l'abattement automatique de 10 % et la déduction des frais réels, avec les jours travaillés et les "
-                    "kilomètres de la fenêtre Impôts. Montants de la fiche de paie de décembre (cumuls de l'année).")).grid(
+                    "Compare l'abattement automatique de 10 % et la déduction des frais réels, avec les jours travaillés (onglet 1) "
+                    "et les kilomètres (onglet 2). Montants de la fiche de paie de décembre (cumuls de l'année).")).grid(
                     row=0, column=0, columnspan=2, sticky="w", pady=(0, 8))
                 o = dict(lire_prefs().get("impots_sim") or {})
                 champs = [("salaire", "Salaire net imposable de l'année (€)"), ("allocations", "Allocations exonérées à ajouter (€)"),
@@ -6465,8 +6573,6 @@ def lancer_interface():
                 t.grid(row=n + 4, column=0, columnspan=2, sticky="w")
                 l_note = ttk.Label(g, foreground="#555", wraplength=560, justify="left")
                 l_note.grid(row=n + 5, column=0, columnspan=2, sticky="w", pady=(8, 0))
-                ttk.Button(g, text="Fermer", command=d.destroy).grid(row=n + 6, column=1, sticky="e", pady=(10, 0))
-                d.bind("<Escape>", lambda ev: d.destroy())
 
                 def calculer():
                     o2 = {cle: v.get().strip() for cle, v in vars_.items()}
@@ -6480,6 +6586,7 @@ def lancer_interface():
                     if sal <= 0:
                         l_verdict.config(text="Indiquez le salaire net imposable de l'année pour lancer la simulation.", foreground="#555")
                         l_note.config(text="")
+                        l_res_sim.config(foreground="#555", text="Frais réels ou 10 % : salaire à indiquer (onglet 3)")
                         return
                     r, k = etat["r"], etat["k"]
                     km = km_retenus(k, o2["plafonner"])
@@ -6492,6 +6599,7 @@ def lancer_interface():
                         l_verdict.config(foreground="#555", text="Égalité : les deux reviennent au même.")
                     else:
                         l_verdict.config(foreground="#c00000", text=f"L'abattement de 10 % reste plus avantageux ({eur(-x['gain'])} d'impôt en moins qu'aux frais réels).")
+                    l_res_sim.config(foreground=l_verdict.cget("foreground"), text=("✔ " if x["avantageux"] else "") + l_verdict.cget("text"))
                     try:
                         parts = float(str(o2["parts"] or 1).replace(",", "."))
                     except ValueError:
@@ -6512,17 +6620,22 @@ def lancer_interface():
                                        f"réductions ni crédits d'impôt ; tranche marginale {round(x['tmi'] * 100)} %. Pour déclarer : total des "
                                        "frais réels dans la case des frais réels, allocations ajoutées au salaire ; gardez les justificatifs "
                                        "3 ans. Le simulateur d'impots.gouv.fr fait foi.")
-                calculer()
+                etat["calc_sim"] = calculer
 
+            ttk.Label(t_outils, text="Planning de l'année complet ?", font=("", 10, "bold")).pack(anchor="w")
+            l_verif.pack(anchor="w", pady=(2, 4))
+            ttk.Button(t_outils, text="Vérifier que l'année est complète…",
+                       command=lambda: self.fenetre_manquantes(v_annee.get(), apres=lambda: fen.winfo_exists() and remplir())).pack(anchor="w")
+            ttk.Label(t_outils, text="Exporter", font=("", 10, "bold")).pack(anchor="w", pady=(14, 2))
+            bo = ttk.Frame(t_outils)
+            bo.pack(anchor="w")
+            ttk.Button(bo, text="Copier le résumé", command=copier).pack(side="left")
+            ttk.Button(bo, text="Exporter les jours (CSV)…", command=csv_jours).pack(side="left", padx=6)
+            simulation()
             b = ttk.Frame(c, padding=(0, 10, 0, 0))
             b.pack(fill="x")
-            ttk.Button(b, text="Copier le résumé", command=copier).pack(side="left")
-            ttk.Button(b, text="Exporter les jours (CSV)…", command=csv_jours).pack(side="left", padx=6)
-            ttk.Button(b, text="Frais réels ou 10 % ?…", command=lambda: simulation()).pack(side="left", padx=(0, 6))
-            ttk.Button(b, text="Vérifier que l'année est complète…",
-                       command=lambda: self.fenetre_manquantes(v_annee.get(), apres=lambda: fen.winfo_exists() and remplir())).pack(side="left")
             ttk.Button(b, text="Fermer", command=fen.destroy).pack(side="right")
-            ttk.Label(c, foreground="#555", wraplength=660, justify="left", text=(
+            ttk.Label(t_outils, foreground="#555", wraplength=660, justify="left", text=(
                 "Base pour les frais réels (trajets domicile – travail) : à vérifier avant la déclaration. Aux impôts, la distance "
                 "retenue est limitée à 40 km par trajet aller, sauf circonstances particulières à justifier.")).pack(anchor="w", pady=(6, 0))
             fen.bind("<Escape>", lambda e: fen.destroy())
