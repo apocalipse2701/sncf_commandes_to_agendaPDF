@@ -7,6 +7,15 @@ Numéro de version : **MAJEUR.MINEUR.CORRECTIF**
 
 Chaque version existe pour le téléphone (`PlanningCommandes.apk` manuelle, `PlanningCommandes-mail.apk`, et depuis 2.9.0 `PlanningCommandes-lecture.apk` pour un proche) et pour Windows (`PlanningPDF.exe` manuelle, `PlanningPDF-mail.exe`). Le « numéro de fabrication » (N) est celui de GitHub ; chaque fabrication est gardée sur la page Releases (« Version X.Y.Z (fabrication N) »).
 
+## 2.19.0 — 29 décembre 2026
+
+**Statistiques par lieu de travail (PC et Android)**
+- Téléphone : Réglages › **Statistiques**. PC : menu **Statistiques › Lieux travaillés…**
+- Pour l'année choisie (‹ ›) : jours travaillés par lieu et part en %, avec une barre par lieu, puis un tableau mois par mois et lieu par lieu.
+- Le lieu vient du **code de service** : chaque code est rattaché à un lieu. Pour un renfort (code utilisé à plusieurs endroits), « Selon l'intitulé » donne un lieu à chaque intitulé écrit sous la date. Écrire le même nom regroupe.
+- Par défaut, un code qui a plusieurs intitulés dans l'année est classé selon l'intitulé ; les autres sont « Non classé » jusqu'à ce qu'on leur donne un lieu.
+- Jours travaillés comme dans Impôts (PS / FS, hors repos et grève). Un jour compte une fois par lieu. « Copier le résumé » donne le texte.
+
 ## 2.18.0 — 29 décembre 2026
 
 **Commandes manquantes : vérification et recherche approfondie dans la boîte mail (PC et Android)**

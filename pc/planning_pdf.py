@@ -2851,6 +2851,74 @@ def fmt_km(n):
 
 
 # ---------------------------------------------------------------------------
+#  Statistiques par lieu (même calcul que statsLieux du mobile)
+#  reg = {"codes": {CODE: {"mode": "code" | "intitule", "lieu": "…", "lieux": {INTITULÉ NORMALISÉ: "…"}}}}
+# ---------------------------------------------------------------------------
+NON_CLASSE = "Non classé"
+
+
+def norm_txt(s):
+    import unicodedata
+    t = "".join(ch for ch in unicodedata.normalize("NFD", str(s or "")) if not unicodedata.combining(ch))
+    return re.sub(r"\s+", " ", t.upper()).strip()
+
+
+def _titre(s):
+    return re.sub(r"(^|[\s\-'’(])(\S)", lambda m: m.group(1) + m.group(2).upper(), str(s or "").strip().lower())
+
+
+def stats_lieux(jours, r, choix=None, reg=None):
+    """Jours travaillés par lieu (un jour compte une fois par lieu) et par mois ; le lieu vient du code du service, ou
+    de son intitulé pour un code « selon l'intitulé » (renforts). r : résultat de recap_annee."""
+    reg_codes = (reg or {}).get("codes") or {}
+    total, intitules, cles, par_lieu = len(r["dates"]), {}, {}, {}
+
+    def services(d):
+        return [sv for sv in (jours.get(d) or []) if sv.get("code") and service_compte(sv, choix)]
+    for d in r["dates"]:
+        for sv in services(d):
+            it = norm_txt(sv.get("intitule"))
+            if it:
+                intitules.setdefault(str(sv["code"]).upper(), set()).add(it)
+
+    def mode_de(c):
+        return (reg_codes.get(c) or {}).get("mode") or ("intitule" if len(intitules.get(c, ())) >= 2 else "code")
+    for d in r["dates"]:
+        vus = set()
+        for sv in services(d):
+            c = str(sv["code"]).upper()
+            mode, rc = mode_de(c), reg_codes.get(c) or {}
+            it = norm_txt(sv.get("intitule")) if mode == "intitule" else None
+            if mode == "intitule":
+                choisi = (rc.get("lieux") or {}).get(it)
+                defaut, lieu = not choisi, choisi or (_titre(it) if it else NON_CLASSE)
+            else:
+                defaut, lieu = not rc.get("lieu"), rc.get("lieu") or NON_CLASSE
+            k = c + "|" + ("" if it is None else it)
+            x = cles.setdefault(k, {"code": c, "nom": nom_affiche(sv), "intitule": it,
+                                    "texte": "" if it is None else (sv.get("intitule") or "").strip(),
+                                    "mode": mode, "lieu": lieu, "defaut": defaut, "jours": 0})
+            x["jours"] += 1
+            n = norm_txt(lieu)
+            if n in vus:
+                continue
+            vus.add(n)
+            p = par_lieu.setdefault(n, {"nom": lieu, "jours": 0, "mois": [0] * 12})
+            p["jours"] += 1
+            p["mois"][d.month - 1] += 1
+    lieux = [dict(p, pct=(math.floor(p["jours"] * 1000 / total + 0.5) / 10 if total else 0)) for p in par_lieu.values()]
+    lieux.sort(key=lambda p: (p["nom"] == NON_CLASSE, -p["jours"], p["nom"]))
+    codes = {}
+    for x in cles.values():
+        codes.setdefault(x["code"], {"code": x["code"], "nom": x["nom"], "mode": x["mode"], "jours": 0, "cles": []})["cles"].append(x)
+    for c in codes.values():
+        c["jours"] = sum(x["jours"] for x in c["cles"])
+        c["cles"].sort(key=lambda x: (-x["jours"], str(x["intitule"]) if x["intitule"] is not None else "null"))
+    return {"total": total, "lieux": lieux, "codes": sorted(codes.values(), key=lambda c: (-c["jours"], c["code"])),
+            "nonClasses": (par_lieu.get(norm_txt(NON_CLASSE)) or {"jours": 0})["jours"]}
+
+
+# ---------------------------------------------------------------------------
 #  Changements entre deux commandes
 # ---------------------------------------------------------------------------
 _R_PLAGES = re.compile(r"(\d{1,2}:\d{2})\s*[–-]\s*(\d{1,2}:\d{2})")
@@ -4800,6 +4868,9 @@ def lancer_interface():
                                       variable=self.var_infos, command=self.appliquer_panneau)
             barre.add_cascade(label="Affichage", menu=affichage)
 
+            stats = tk.Menu(barre, tearoff=False)
+            stats.add_command(label="Lieux travaillés…", command=self.fenetre_stats)
+            barre.add_cascade(label="Statistiques", menu=stats)
             impots = tk.Menu(barre, tearoff=False)
             impots.add_command(label="Jours travaillés et kilomètres…", command=self.fenetre_impots)
             barre.add_cascade(label="Impôts", menu=impots)
@@ -6122,6 +6193,217 @@ def lancer_interface():
             ttk.Label(c, foreground="#555", wraplength=660, justify="left", text=(
                 "Base pour les frais réels (trajets domicile – travail) : à vérifier avant la déclaration. Aux impôts, la distance "
                 "retenue est limitée à 40 km par trajet aller, sauf circonstances particulières à justifier.")).pack(anchor="w", pady=(6, 0))
+            fen.bind("<Escape>", lambda e: fen.destroy())
+            remplir()
+
+        # ---- statistiques par lieu ------------------------------------------------
+        def fenetre_stats(self):
+            """Jours travaillés par lieu (code de service, ou intitulé pour les renforts) : total, part en %, détail par
+            mois, et le lieu de chaque code (modifiable). Même calcul que la page Statistiques du téléphone."""
+            fen = tk.Toplevel(self)
+            fen.title("Statistiques par lieu")
+            fen.transient(self)
+            c = ttk.Frame(fen, padding=14)
+            c.pack(fill="both", expand=True)
+            pr0 = lire_prefs()
+            v_annee = tk.IntVar(value=int(pr0.get("stats_annee") or pr0.get("impots_annee") or self._annee_impots()))
+            h = ttk.Frame(c)
+            h.pack(fill="x")
+            ttk.Button(h, text="<", width=3, command=lambda: changer(-1)).pack(side="left")
+            l_annee = ttk.Label(h, font=("", 13, "bold"), width=8, anchor="center")
+            l_annee.pack(side="left", padx=6)
+            ttk.Button(h, text=">", width=3, command=lambda: changer(1)).pack(side="left")
+            l_total = ttk.Label(c, font=("", 16, "bold"))
+            l_total.pack(anchor="w", pady=(10, 0))
+            l_info = ttk.Label(c, wraplength=900)
+            l_info.pack(anchor="w", pady=(2, 8))
+            corps = ttk.Frame(c)
+            corps.pack(fill="both", expand=True)
+            gauche = ttk.Frame(corps)
+            gauche.grid(row=0, column=0, sticky="nw")
+            ttk.Label(gauche, text="Par lieu", font=("", 10, "bold")).pack(anchor="w")
+            a_lieux = ttk.Treeview(gauche, columns=("l", "j", "p"), show="headings", height=9)
+            for col, titre, larg in (("l", "Lieu", 200), ("j", "Jours", 60), ("p", "Part", 70)):
+                a_lieux.heading(col, text=titre)
+                a_lieux.column(col, width=larg, anchor="w" if col == "l" else "e")
+            a_lieux.pack(anchor="w")
+            bas = ttk.Frame(corps)
+            bas.grid(row=1, column=0, columnspan=2, sticky="we", pady=(10, 0))
+            ttk.Label(bas, text="Par mois", font=("", 10, "bold")).pack(anchor="w")
+            f_mois = ttk.Frame(bas, width=860, height=330)
+            f_mois.pack_propagate(False)
+            f_mois.pack(anchor="w")
+            a_mois = ttk.Treeview(f_mois, show="headings", height=13)
+            sx = ttk.Scrollbar(f_mois, orient="horizontal", command=a_mois.xview)
+            a_mois.configure(xscrollcommand=sx.set)
+            sx.pack(side="bottom", fill="x")
+            a_mois.pack(fill="both", expand=True)
+            droite = ttk.LabelFrame(corps, text=" Lieu de chaque code ", padding=8)
+            droite.grid(row=0, column=1, sticky="nw", padx=(14, 0))
+            ttk.Label(droite, wraplength=380, foreground="#555", justify="left", text=(
+                "Chaque code de service est rattaché à un lieu. Pour un renfort (code utilisé à plusieurs endroits), "
+                "choisissez « Selon l'intitulé » : chaque intitulé reçoit son lieu. Même nom = même lieu. Double-cliquez une "
+                "ligne pour changer le lieu (« ? » = lieu par défaut). Jours travaillés comme dans Impôts.")).pack(anchor="w")
+            a_codes = ttk.Treeview(droite, columns=("j", "l"), show="tree headings", height=8)
+            a_codes.heading("#0", text="Code / intitulé")
+            a_codes.column("#0", width=210)
+            a_codes.heading("j", text="Jours")
+            a_codes.column("j", width=50, anchor="e")
+            a_codes.heading("l", text="Lieu")
+            a_codes.column("l", width=150)
+            sy = ttk.Scrollbar(droite, orient="vertical", command=a_codes.yview)
+            a_codes.configure(yscrollcommand=sy.set)
+            a_codes.pack(side="left", fill="y", pady=(6, 0))
+            sy.pack(side="left", fill="y", pady=(6, 0))
+            bd = ttk.Frame(c)
+            bd.pack(fill="x", pady=(8, 0))
+            b_mode = ttk.Button(bd, text="Selon l'intitulé / un lieu pour ce code", command=lambda: basculer())
+            b_mode.pack(side="right")
+            etat = {}
+
+            def reg():
+                return {"codes": dict(lire_prefs().get("stats_lieux") or {})}
+
+            def ecrire(codes):
+                ecrire_pref("stats_lieux", codes)
+                remplir()
+
+            def remplir():
+                a = v_annee.get()
+                choix = dict(lire_prefs().get("impots_codes") or {})
+                r = recap_annee(self.pl.jours, a, self.pl.greves, choix, dt.date.today())
+                st = stats_lieux(self.pl.jours, r, choix, reg())
+                etat["st"], etat["r"] = st, r
+                l_annee.config(text=str(a))
+                l_total.config(text=f"{st['total']} jour{'s' if st['total'] > 1 else ''} travaillé{'s' if st['total'] > 1 else ''}")
+                lieux = [x for x in st["lieux"] if x["nom"] != NON_CLASSE]
+                l_info.config(foreground="#c00000" if st["nonClasses"] else "#555", text=(
+                    (f"Du 1er janvier au {r['fin']:%d/%m/%Y}" if r["fin"] < dt.date(a, 12, 31) else f"Année {a} complète")
+                    + f" · {len(lieux)} lieu{'x' if len(lieux) > 1 else ''}"
+                    + (f" · {st['nonClasses']} jour(s) non classé(s) : rattachez leurs codes à un lieu (à droite)" if st["nonClasses"] else "")))
+                a_lieux.delete(*a_lieux.get_children())
+                for x in st["lieux"]:
+                    a_lieux.insert("", "end", values=(x["nom"], x["jours"], f"{x['pct']:.1f} %".replace(".", ",")))
+                cols = ["m"] + [f"l{i}" for i in range(len(st["lieux"]))] + ["t"]
+                a_mois.configure(columns=cols)
+                a_mois.heading("m", text="Mois")
+                a_mois.column("m", width=90, anchor="w", stretch=False)
+                for i, x in enumerate(st["lieux"]):
+                    a_mois.heading(f"l{i}", text=x["nom"])
+                    a_mois.column(f"l{i}", width=max(60, min(140, 8 * len(x["nom"]))), anchor="e", stretch=False)
+                a_mois.heading("t", text="Total")
+                a_mois.column("t", width=60, anchor="e", stretch=False)
+                a_mois.delete(*a_mois.get_children())
+                for m in range(12):
+                    a_mois.insert("", "end", values=[MOIS_LONG[m].capitalize()] + [x["mois"][m] or "" for x in st["lieux"]]
+                                  + [r["mois"][m]["travailles"]])
+                a_mois.insert("", "end", values=["Total"] + [x["jours"] for x in st["lieux"]] + [st["total"]], tags=("total",))
+                a_mois.tag_configure("total", font=("", 10, "bold"))
+                ouverts = {i for i in a_codes.get_children() if a_codes.item(i, "open")}
+                sel = a_codes.selection()
+                a_codes.delete(*a_codes.get_children())
+                etat["lignes"] = {}
+                for cd in st["codes"]:
+                    nom = cd["code"] + (f" · {cd['nom']}" if cd["nom"] and cd["nom"].upper() != cd["code"] else "")
+                    if cd["mode"] == "code":
+                        x = cd["cles"][0]
+                        a_codes.insert("", "end", iid=cd["code"], text=nom, values=(cd["jours"], x["lieu"] + (" ?" if x["defaut"] else "")))
+                        etat["lignes"][cd["code"]] = (cd, None)
+                    else:
+                        a_codes.insert("", "end", iid=cd["code"], text=nom, values=(cd["jours"], "selon l'intitulé"),
+                                       open=cd["code"] in ouverts or not ouverts)
+                        etat["lignes"][cd["code"]] = (cd, None)
+                        for k, x in enumerate(cd["cles"]):
+                            iid = f"{cd['code']}\u0001{k}"
+                            a_codes.insert(cd["code"], "end", iid=iid, text=x["texte"] or "(sans intitulé)",
+                                           values=(x["jours"], x["lieu"] + (" ?" if x["defaut"] else "")))
+                            etat["lignes"][iid] = (cd, x)
+                for i in sel:
+                    if a_codes.exists(i):
+                        a_codes.selection_set(i)
+                        a_codes.see(i)
+
+            def editer(_e=None):
+                sel = a_codes.selection()
+                if not sel or sel[0] not in etat["lignes"]:
+                    return
+                cd, x = etat["lignes"][sel[0]]
+                if cd["mode"] == "intitule" and x is None:
+                    a_codes.item(sel[0], open=not a_codes.item(sel[0], "open"))
+                    return
+                cle = x if x is not None else cd["cles"][0]
+                d = tk.Toplevel(fen)
+                d.title("Lieu")
+                d.transient(fen)
+                d.grab_set()
+                g = ttk.Frame(d, padding=12)
+                g.pack(fill="both", expand=True)
+                ttk.Label(g, text=(f"Lieu du code {cd['code']}" if x is None else f"Lieu de « {cle['texte']} » ({cd['code']})")
+                          + "\n(vide = par défaut)").pack(anchor="w")
+                noms = [l["nom"] for l in etat["st"]["lieux"] if l["nom"] != NON_CLASSE]
+                v = tk.StringVar(value="" if cle["defaut"] else cle["lieu"])
+                cb = ttk.Combobox(g, textvariable=v, values=noms, width=32)
+                cb.pack(fill="x", pady=6)
+                cb.focus_set()
+
+                def ok(_e=None):
+                    val = v.get().strip()
+                    codes = reg()["codes"]
+                    e = dict(codes.get(cd["code"]) or {})
+                    if x is None:
+                        e["mode"] = "code"
+                        if val:
+                            e["lieu"] = val
+                        else:
+                            e.pop("lieu", None)
+                    else:
+                        e["mode"] = "intitule"
+                        lx = dict(e.get("lieux") or {})
+                        if val:
+                            lx[x["intitule"]] = val
+                        else:
+                            lx.pop(x["intitule"], None)
+                        e["lieux"] = lx
+                    codes[cd["code"]] = e
+                    d.destroy()
+                    ecrire(codes)
+
+                bb = ttk.Frame(g)
+                bb.pack(anchor="e")
+                ttk.Button(bb, text="Enregistrer", command=ok).pack(side="left")
+                ttk.Button(bb, text="Annuler", command=d.destroy).pack(side="left", padx=6)
+                d.bind("<Return>", ok)
+                d.bind("<Escape>", lambda e: d.destroy())
+
+            def basculer():
+                sel = a_codes.selection()
+                if not sel or sel[0] not in etat["lignes"]:
+                    messagebox.showinfo("Statistiques", "Choisissez d'abord un code dans la liste.", parent=fen)
+                    return
+                cd = etat["lignes"][sel[0]][0]
+                codes = reg()["codes"]
+                e = dict(codes.get(cd["code"]) or {})
+                e["mode"] = "code" if cd["mode"] == "intitule" else "intitule"
+                codes[cd["code"]] = e
+                ecrire(codes)
+
+            def changer(n):
+                v_annee.set(v_annee.get() + n)
+                ecrire_pref("stats_annee", v_annee.get())
+                remplir()
+
+            def copier():
+                st, a, r = etat["st"], v_annee.get(), etat["r"]
+                l = [f"Lieux travaillés {a} : {st['total']} jour(s) travaillé(s)" + (f" (au {r['fin']:%d/%m/%Y})" if r["fin"] < dt.date(a, 12, 31) else "")]
+                l += [f"  {x['nom']} : {x['jours']} j (" + f"{x['pct']:.1f}".replace(".", ",") + " %)" for x in st["lieux"]]
+                self.clipboard_clear()
+                self.clipboard_append("\n".join(l))
+                self.statut.config(text="Résumé des lieux travaillés copié.")
+
+            a_codes.bind("<Double-1>", editer)
+            a_codes.bind("<Return>", editer)
+            ttk.Button(bd, text="Copier le résumé", command=copier).pack(side="left")
+            ttk.Button(bd, text="Fermer", command=fen.destroy).pack(side="left", padx=6)
             fen.bind("<Escape>", lambda e: fen.destroy())
             remplir()
 
