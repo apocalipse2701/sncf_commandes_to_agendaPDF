@@ -7,6 +7,10 @@ Numéro de version : **MAJEUR.MINEUR.CORRECTIF**
 
 Chaque version existe pour le téléphone (`PlanningCommandes.apk` manuelle, `PlanningCommandes-mail.apk`, et depuis 2.9.0 `PlanningCommandes-lecture.apk` pour un proche) et pour Windows (`PlanningPDF.exe` manuelle, `PlanningPDF-mail.exe`). Le « numéro de fabrication » (N) est celui de GitHub ; chaque fabrication est gardée sur la page Releases (« Version X.Y.Z (fabrication N) »).
 
+## 2.28.0 — 31 décembre 2026
+
+**Téléphone : onglet « Déplacements »** en bas de l'écran, entre Commandes et Réglages (demande de l'utilisateur). Le relevé de déplacements y est (il n'est plus dans Réglages). Les 4 onglets tiennent sur une ligne, même sur un petit écran. Caché dans la version « lecture ». Rien ne change sur le PC (menu Déplacements).
+
 ## 2.27.0 — 31 décembre 2026
 
 **Relevé de déplacements prérempli d'après la commande (PC et téléphone)** :
