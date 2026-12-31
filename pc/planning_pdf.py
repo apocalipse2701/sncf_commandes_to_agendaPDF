@@ -3075,9 +3075,58 @@ def _minutes_ps(sv):
     return int(m.group(1)) * 60 + int(m.group(2))
 
 
+def segments_service(sv):
+    """Segments des horaires d'une commande : « AUTO 14:10 – 15:00 / PS 15:00 / FS 22:35 / AUTO 22:35 – 23:25 »."""
+    res = []
+    for p in str(sv.get("horaires") or "").split("/"):
+        m = re.match(r"^\s*([A-ZÉÈ]+)\s+(\d{1,2}):(\d{2})(?:\s*[–-]\s*(\d{1,2}):(\d{2}))?\s*$", p)
+        if m:
+            res.append({"t": m.group(1), "a": int(m.group(2)) * 60 + int(m.group(3)),
+                        "b": None if m.group(4) is None else int(m.group(4)) * 60 + int(m.group(5))})
+    return res
+
+
+def chrono_service(sv, ps):
+    segs = segments_service(sv)
+    pts = []
+    for i, x in enumerate(segs):
+        pts.append([i, "A", x["a"]])
+        if x["b"] is not None:
+            pts.append([i, "B", x["b"]])
+    i_ps = next((i for i, q in enumerate(pts) if segs[q[0]]["t"] == "PS"), -1)
+    if i_ps < 0:
+        return None
+    ab = [None] * len(pts)
+    ab[i_ps] = ps
+    for i in range(i_ps + 1, len(pts)):
+        v = pts[i][2] + (ab[i - 1] // 1440) * 1440
+        while v < ab[i - 1]:
+            v += 1440
+        ab[i] = v
+    for i in range(i_ps - 1, -1, -1):
+        v = pts[i][2] + (ab[i + 1] // 1440) * 1440
+        while v > ab[i + 1]:
+            v -= 1440
+        ab[i] = v
+    for i, q in enumerate(pts):
+        segs[q[0]][q[1]] = ab[i]
+    return segs
+
+
+def ville_libelle(lib):
+    for motif in RELEVE.get("lieu_libelle") or []:
+        der = None
+        for m in re.finditer(motif, str(lib or "")):
+            der = m.group(1)
+        if der:
+            return re.sub(r"[,.;:]+$", "", der)
+    return ""
+
+
 def deplacements_mois(jours, annee, mois, reg=None, greves=None, choix=None):
     reg = reg or {}
     lieux, forces, gr = reg.get("lieux") or {}, reg.get("jours") or {}, {str(g) for g in (greves or [])}
+    tr = RELEVE.get("trajets_commande") or {}
     res = []
     for jd in sorted(k for k in jours if k.year == annee and k.month == mois):
         d = jd.isoformat()
@@ -3086,23 +3135,39 @@ def deplacements_mois(jours, annee, mois, reg=None, greves=None, choix=None):
         svs = [sv for sv in (jours.get(jd) or []) if service_compte(sv, choix) and duree_service(sv) is not None]
         if not svs:
             continue
-        debut, fin, prec = None, 0, 0
+        debut, fin, prec, ps_dernier = None, 0, 0, 0
         for sv in svs:
             ps = _minutes_ps(sv)
             while debut is not None and ps < prec:
                 ps += 1440
             if debut is None:
                 debut = ps
-            prec = ps
+            prec = ps_dernier = ps
             fin = max(fin, ps + duree_service(sv))
         sv = svs[0]
         k = cle_lieu_dep(sv)
         L = lieux.get(k) or {}
-        defaut = _titre(sv.get("intitule")) or nom_affiche(sv)
-        res.append({"date": d, "debut": debut, "fin": fin, "code": nom_affiche(sv), "intitule": str(sv.get("intitule") or "").strip(), "cle": k,
-                    "ville": L.get("ville") or defaut, "villeDefaut": not L.get("ville"), "dept": str(L.get("dept") or ""),
-                    "km": _nombre_reg(L.get("km")), "min": _nombre_reg(L.get("min")),
-                    "coche": bool(forces[d]) if d in forces else bool(L.get("dep"))})
+        mn = _nombre_reg(L.get("min"))
+        s1, sn = chrono_service(sv, debut) or [], chrono_service(svs[-1], ps_dernier) or []
+        i_ps = next((i for i, x in enumerate(s1) if x["t"] == "PS"), -1)
+        i_fs = next((i for i, x in enumerate(sn) if x["t"] == "FS"), -1)
+        aller = [x for x in s1[:max(i_ps, 0)] if x["t"] in tr and x["b"] is not None]
+        retour = [x for x in ([] if i_fs < 0 else sn[i_fs + 1:]) if x["t"] in tr and x["b"] is not None]
+
+        def mode(l):
+            x = next((y for y in l if tr.get(y["t"])), None)
+            return tr[x["t"]] if x else ""
+        trajet = bool(aller or retour)
+        defaut = _titre(ville_libelle(sv.get("libelle"))) or _titre(sv.get("intitule")) or nom_affiche(sv)
+        dep = L.get("dep")
+        res.append({"date": d, "debut": debut, "fin": fin,
+                    "departAller": aller[0]["A"] if aller else debut - mn, "arriveeAller": aller[-1]["B"] if aller else debut,
+                    "departRetour": retour[0]["A"] if retour else fin, "arriveeRetour": retour[-1]["B"] if retour else fin + mn,
+                    "modeAller": mode(aller), "modeRetour": mode(retour), "trajet": trajet,
+                    "code": nom_affiche(sv), "intitule": str(sv.get("intitule") or "").strip(), "libelle": str(sv.get("libelle") or "").strip(),
+                    "cle": k, "ville": L.get("ville") or defaut, "villeDefaut": not L.get("ville"), "dept": str(L.get("dept") or ""),
+                    "km": _nombre_reg(L.get("km")), "min": mn,
+                    "coche": bool(forces[d]) if d in forces else (dep if isinstance(dep, bool) else trajet)})
     return res
 
 
@@ -3117,11 +3182,14 @@ def _nombre_reg(v):
 def lieux_deplacements(lignes):
     vus = {}
     for l in lignes:
-        x = vus.setdefault(l["cle"], {"cle": l["cle"], "nom": l["intitule"] or l["code"], "ville": l["ville"], "villeDefaut": l["villeDefaut"],
-                                      "dept": l["dept"], "km": l["km"], "min": l["min"], "jours": 0, "coches": 0})
+        x = vus.setdefault(l["cle"], {"cle": l["cle"], "nom": l["intitule"] or l["code"], "libelle": l["libelle"], "ville": l["ville"],
+                                      "villeDefaut": l["villeDefaut"], "dept": l["dept"], "km": l["km"], "min": l["min"], "jours": 0, "coches": 0,
+                                      "trajets": 0})
         x["jours"] += 1
         if l["coche"]:
             x["coches"] += 1
+        if l["trajet"]:
+            x["trajets"] += 1
     return sorted(vus.values(), key=lambda a: (-a["jours"], a["nom"]))
 
 
@@ -3139,27 +3207,29 @@ def donnees_releve(lignes, reg=None):
         j = dt.date.fromisoformat(d) + dt.timedelta(days=m // 1440)
         return [_fr_date(j.isoformat()), _hm2(m % 1440)]
     for l in [x for x in lignes if x["coche"]]:
-        da, aa = moment(l["date"], l["debut"] - l["min"]), moment(l["date"], l["debut"])
-        dr, ar = moment(l["date"], l["fin"]), moment(l["date"], l["fin"] + l["min"])
+        da, aa = moment(l["date"], l["departAller"]), moment(l["date"], l["arriveeAller"])
+        dr, ar = moment(l["date"], l["departRetour"]), moment(l["date"], l["arriveeRetour"])
+        ma, mr = l["modeAller"] or mode, l["modeRetour"] or mode
+        auto = ma == "5" or mr == "5"
         v = {"lieuDepart": dom, "deptDepart": ddom, "dateDepartAller": da[0], "heureDepartAller": da[1], "dateArriveeAller": aa[0],
-             "heureArriveeAller": aa[1], "modeAller": mode, "lieu": l["ville"], "dept": l["dept"], "motif": motif,
+             "heureArriveeAller": aa[1], "modeAller": ma, "lieu": l["ville"], "dept": l["dept"], "motif": motif,
              "precision": "" if reg.get("precision") == "vide" else (l["intitule"] or l["code"]),
              "dateDepartRetour": dr[0], "heureDepartRetour": dr[1], "dateArriveeRetour": ar[0], "heureArriveeRetour": ar[1],
-             "lieuArrivee": dom, "deptArrivee": ddom, "modeRetour": mode}
-        if mode == "5":
+             "lieuArrivee": dom, "deptArrivee": ddom, "modeRetour": mr}
+        if auto:
             v["km"] = str(int(math.floor(l["km"] * 2 + 0.5)))
             v["cv"] = cv
         x = ["finDeMois"] if ar[0][3:] != _fr_date(l["date"])[3:] else []
         pb = []
         if not l["dept"]:
             pb.append("département de " + l["ville"])
-        if mode == "5" and not l["km"]:
+        if auto and not l["km"]:
             pb.append("km de " + l["ville"])
         for q in pb:
             if q not in manques:
                 manques.append(q)
-        res.append({"d": da[0], "r": f"{_fr_date(l['date'])} · {aa[1]}–{dr[1]} · {l['ville']}" + (f" · {v['km']} km A/R" if mode == "5" else ""),
-                    "v": v, "x": x, "o": ["justifNon", "installNon"]})
+        res.append({"d": da[0], "r": f"{_fr_date(l['date'])} · {_hm2(l['debut'] % 1440)}–{_hm2(l['fin'] % 1440)} · {l['ville']}"
+                    + (f" · {v['km']} km A/R" if auto else ""), "v": v, "x": x, "o": ["justifNon", "installNon"]})
     return {"lignes": res, "manques": manques}
 
 
@@ -7450,9 +7520,10 @@ def lancer_interface():
             gj = ttk.LabelFrame(corps, text=" Jours du mois ", padding=8)
             gj.grid(row=0, column=0, sticky="nsew")
             ttk.Label(gj, foreground="#555", wraplength=380, justify="left",
-                      text="Double-cliquez un jour (ou Espace) pour le cocher / décocher.").pack(anchor="w")
-            a_jours = ttk.Treeview(gj, columns=("c", "j", "h", "l"), show="headings", height=16, selectmode="browse")
-            for col, t, w in (("c", "Décl.", 45), ("j", "Jour", 90), ("h", "Horaires", 110), ("l", "Service → ville", 230)):
+                      text="Préremplis d'après la commande (jour avec un trajet AUTO, TC… = coché, heures de la commande). "
+                           "Double-cliquez un jour (ou Espace) pour le cocher / décocher.").pack(anchor="w")
+            a_jours = ttk.Treeview(gj, columns=("c", "j", "h", "t", "l"), show="headings", height=16, selectmode="browse")
+            for col, t, w in (("c", "Décl.", 45), ("j", "Jour", 85), ("h", "Service", 100), ("t", "Trajet (commande)", 150), ("l", "Lieu → ville", 210)):
                 a_jours.heading(col, text=t)
                 a_jours.column(col, width=w, anchor="center" if col == "c" else "w")
             sj = ttk.Scrollbar(gj, orient="vertical", command=a_jours.yview)
@@ -7462,18 +7533,20 @@ def lancer_interface():
             gl = ttk.LabelFrame(corps, text=" Lieux ", padding=8)
             gl.grid(row=0, column=1, sticky="nsew", padx=(12, 0))
             ttk.Label(gl, foreground="#555", wraplength=480, justify="left", text=(
-                "Ville et département à déclarer, distance et temps de trajet depuis le domicile (un aller). Un lieu marqué "
-                "« déplacement » coche tous ses jours. Heures déclarées = prise de service moins le trajet, fin plus le trajet.")).pack(anchor="w")
+                "Ville (tirée de la commande), département et distance depuis le domicile (un aller). « Dépl. » : selon la "
+                "commande (jours avec trajet), toujours ou jamais. Le temps de trajet ne sert que si la commande n'en donne pas.")).pack(anchor="w")
             a_lieux = ttk.Treeview(gl, columns=("n", "j", "d", "v", "p", "k", "m"), show="headings", height=9, selectmode="browse")
-            for col, t, w in (("n", "Lieu (commande)", 150), ("j", "Jours", 45), ("d", "Dépl.", 45), ("v", "Ville", 110), ("p", "Dépt", 45),
+            for col, t, w in (("n", "Lieu (commande)", 150), ("j", "Jours", 45), ("d", "Dépl.", 65), ("v", "Ville", 110), ("p", "Dépt", 45),
                               ("k", "Km", 50), ("m", "Min", 40)):
                 a_lieux.heading(col, text=t)
                 a_lieux.column(col, width=w, anchor="w" if col in ("n", "v") else "center")
             a_lieux.pack(anchor="w", pady=(6, 4))
             bl = ttk.Frame(gl)
             bl.pack(anchor="w")
-            ttk.Button(bl, text="Déplacement oui / non", command=lambda: basculer_lieu()).pack(side="left")
+            ttk.Button(bl, text="Déplacement : commande / toujours / jamais", command=lambda: basculer_lieu()).pack(side="left")
             ttk.Button(bl, text="Modifier le lieu…", command=lambda: modifier_lieu()).pack(side="left", padx=6)
+            b_tout = ttk.Button(bl, text="Calculer tous les lieux", command=lambda: tout_calculer())
+            b_tout.pack(side="left")
             gr = ttk.LabelFrame(gl, text=" Réglages du relevé ", padding=8)
             gr.pack(fill="x", pady=(10, 0))
             R = RELEVE
@@ -7539,6 +7612,8 @@ def lancer_interface():
                     a_jours.insert("", "end", iid=x["date"], values=(
                         "oui" if x["coche"] else "", f"{JOURS_COURTS_PC[j.weekday()]} {j:%d/%m}",
                         f"{hm(x['debut'])}–{hm(x['fin'] % 1440)}" + (" (+1)" if x["fin"] >= 1440 else ""),
+                        f"{hm(x['departAller'] % 1440)}–{hm(x['arriveeAller'] % 1440)} / {hm(x['departRetour'] % 1440)}–{hm(x['arriveeRetour'] % 1440)}"
+                        if x["trajet"] else "aucun",
                         f"{x['code']} → {x['ville']}"))
                 if sel and a_jours.exists(sel[0]):
                     a_jours.selection_set(sel[0])
@@ -7547,7 +7622,9 @@ def lancer_interface():
                 etat["lieux"] = lieux_deplacements(L)
                 for x in etat["lieux"]:
                     rl = (r.get("lieux") or {}).get(x["cle"]) or {}
-                    a_lieux.insert("", "end", iid=x["cle"], values=(x["nom"], x["jours"], "oui" if rl.get("dep") else "", x["ville"],
+                    dep_ = rl.get("dep")
+                    a_lieux.insert("", "end", iid=x["cle"], values=(x["nom"], x["jours"], "oui" if dep_ is True else "non" if dep_ is False else
+                                                                     f"cde {x['trajets']}/{x['jours']}", x["ville"],
                                                                      x["dept"], str(x["km"] or "").replace(".", ","), x["min"] or ""))
                 if sl and a_lieux.exists(sl[0]):
                     a_lieux.selection_set(sl[0])
@@ -7583,7 +7660,12 @@ def lancer_interface():
 
                 def f(o):
                     e = o.setdefault("lieux", {}).setdefault(k, {})
-                    e["dep"] = not e.get("dep")
+                    if "dep" not in e:
+                        e["dep"] = True
+                    elif e["dep"] is True:
+                        e["dep"] = False
+                    else:
+                        e.pop("dep")
                     for x in etat["L"]:
                         if x["cle"] == k:
                             (o.get("jours") or {}).pop(x["date"], None)
@@ -7607,7 +7689,7 @@ def lancer_interface():
                 if not rl.get("ville"):
                     vv["ville"].set("")
                 for i, (c_, t) in enumerate((("ville", f"Ville à déclarer (vide = « {x['ville']} »)"), ("dept", "Département"),
-                                             ("km", "Distance depuis le domicile (km, un aller)"), ("min", "Temps de trajet (minutes, un aller)"))):
+                                             ("km", "Distance depuis le domicile (km, un aller)"), ("min", "Temps de trajet (minutes, si la commande n'en donne pas)"))):
                     ttk.Label(g, text=t).grid(row=i, column=0, sticky="w", pady=2)
                     ttk.Entry(g, textvariable=vv[c_], width=24).grid(row=i, column=1, sticky="w", padx=6)
                 l_res = ttk.Label(g, foreground="#555", wraplength=420, justify="left")
@@ -7671,6 +7753,46 @@ def lancer_interface():
                 ttk.Button(bt, text="Annuler", command=d.destroy).pack(side="right")
                 ttk.Button(bt, text="Enregistrer", command=enregistrer).pack(side="right", padx=6)
             a_lieux.bind("<Double-1>", modifier_lieu)
+
+            def tout_calculer():
+                dom = (reg().get("domicile") or "").strip()
+                if not dom:
+                    messagebox.showinfo("Lieux", "Indiquez d'abord la ville de domicile (Réglages du relevé).", parent=fen)
+                    return
+                lieux = list(etat["lieux"])
+                b_tout.config(state="disabled", text="Calcul en cours…")
+                import threading
+
+                def travail():
+                    res = []
+                    for x in lieux:
+                        try:
+                            res.append((x, calculer_distance(dom, x["ville"]), None))
+                        except Exception as ex:
+                            res.append((x, None, str(ex)))
+                    self.after(0, lambda: fini(res))
+
+                def fini(res):
+                    if not fen.winfo_exists():
+                        return
+                    b_tout.config(state="normal", text="Calculer tous les lieux")
+
+                    def f(o):
+                        for x, r_, err in res:
+                            if r_:
+                                e = o.setdefault("lieux", {}).setdefault(x["cle"], {})
+                                e["km"], e["min"] = r_["km"], r_["minutes"]
+                                if r_.get("deptArrivee") and not e.get("dept"):
+                                    e["dept"] = r_["deptArrivee"]
+                                if r_.get("deptDepart") and not o.get("dept"):
+                                    o["dept"] = r_["deptDepart"]
+                    maj(f)
+                    ko = [f"{x['ville']} : {err}" for x, r_, err in res if err]
+                    msg = f"{len(res) - len(ko)} lieu(x) calculé(s). Vérifiez les villes et les km."
+                    if ko:
+                        msg += "\n\nNon trouvés (corrigez la ville avec « Modifier le lieu… ») :\n" + "\n".join(ko)
+                    (messagebox.showwarning if ko else messagebox.showinfo)("Lieux", msg, parent=fen)
+                threading.Thread(target=travail, daemon=True).start()
 
             def declarer():
                 a, m = mois_courant()

@@ -7,6 +7,15 @@ Numéro de version : **MAJEUR.MINEUR.CORRECTIF**
 
 Chaque version existe pour le téléphone (`PlanningCommandes.apk` manuelle, `PlanningCommandes-mail.apk`, et depuis 2.9.0 `PlanningCommandes-lecture.apk` pour un proche) et pour Windows (`PlanningPDF.exe` manuelle, `PlanningPDF-mail.exe`). Le « numéro de fabrication » (N) est celui de GitHub ; chaque fabrication est gardée sur la page Releases (« Version X.Y.Z (fabrication N) »).
 
+## 2.27.0 — 31 décembre 2026
+
+**Relevé de déplacements prérempli d'après la commande (PC et téléphone)** :
+- Les trajets écrits sur la commande (« AUTO 12:38 – 13:28 / PS 13:28 / FS 22:35 / AUTO 22:35 – 23:25 », ou TC / DAT) donnent directement les heures de départ et d'arrivée, à l'aller et au retour, et le mode de transport (AUTO = automobile, TC = train). Un trajet qui passe minuit tombe sur le bon jour.
+- Un jour avec un trajet sur la commande est **coché d'office** ; un lieu peut être réglé « Selon la commande », « Toujours » ou « Jamais », et chaque jour reste modifiable.
+- La ville est tirée du libellé de la commande (« … Gare de X … », « … à X … », « Agent Circulation X … »), sinon de l'intitulé.
+- **Calculer tous les lieux** : km et département de tous les lieux du mois en une fois (cartographie IGN).
+- Le temps de trajet d'un lieu ne sert plus que si la commande n'en donne pas.
+
 ## 2.26.0 — 31 décembre 2026
 
 **Relevé de déplacements (PC et téléphone)** : PC, menu **Déplacements › Relevé du mois…** ; téléphone, Réglages › **Relevé de déplacements**.
