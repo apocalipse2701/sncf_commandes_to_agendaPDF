@@ -7,6 +7,15 @@ Numéro de version : **MAJEUR.MINEUR.CORRECTIF**
 
 Chaque version existe pour le téléphone (`PlanningCommandes.apk` manuelle, `PlanningCommandes-mail.apk`, et depuis 2.9.0 `PlanningCommandes-lecture.apk` pour un proche) et pour Windows (`PlanningPDF.exe` manuelle, `PlanningPDF-mail.exe`). Le « numéro de fabrication » (N) est celui de GitHub ; chaque fabrication est gardée sur la page Releases (« Version X.Y.Z (fabrication N) »).
 
+## 2.29.0 — 31 décembre 2026
+
+**Relevé de déplacements : partie « Paramètres du relevé » (PC et téléphone)** (demande de l'utilisateur) :
+- L'écran du mois ne garde que l'essentiel : mois, jours cochés, préparer la page, « déclaré », et une ligne **Paramètres du relevé** qui résume les réglages (domicile, transport, motif, lieux à compléter).
+- **Paramètres du relevé** (téléphone : ligne de l'onglet Déplacements, avec retour ; PC : bouton de la fenêtre et menu Déplacements › Paramètres du relevé…) : domicile et transport, fiche du site (motif, précision), et **tous les lieux des 12 derniers mois** (plus seulement ceux du mois), avec « Calculer tous les lieux ».
+- Téléphone : chaque lieu est présenté sur plusieurs lignes lisibles (déplacement, ville, département · km · minutes).
+
+**Correction (PC)** : la fenêtre « Messages de confirmation » plantait à l'ouverture depuis la version 2.14.0 (3 lignes de la fenêtre DII copiées au mauvais endroit). Elle s'ouvre de nouveau.
+
 ## 2.28.0 — 31 décembre 2026
 
 **Téléphone : onglet « Déplacements »** en bas de l'écran, entre Commandes et Réglages (demande de l'utilisateur). Le relevé de déplacements y est (il n'est plus dans Réglages). Les 4 onglets tiennent sur une ligne, même sur un petit écran. Caché dans la version « lecture ». Rien ne change sur le PC (menu Déplacements).

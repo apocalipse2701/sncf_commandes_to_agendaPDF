@@ -3179,6 +3179,30 @@ def _nombre_reg(v):
     return int(x) if x == int(x) else x
 
 
+def lignes_periode_deplacements(jours, annee, mois, reg=None, greves=None, choix=None):
+    """Jours des 12 mois jusqu'au mois donné (lieux des paramètres, comme lignesPeriodeDep du téléphone)."""
+    res = []
+    for i in range(11, -1, -1):
+        k = annee * 12 + mois - 1 - i
+        res += deplacements_mois(jours, k // 12, k % 12 + 1, reg, greves, choix)
+    return res
+
+
+def resume_param_deplacements(reg, jours, annee, mois, greves=None, choix=None):
+    """Résumé des paramètres (même texte que #dep-param-res du téléphone)."""
+    r = RELEVE
+    lieux = lieux_deplacements(lignes_periode_deplacements(jours, annee, mois, reg, greves, choix))
+    a_faire = sum(1 for x in lieux if not x["dept"] or not x["km"])
+
+    def nom(liste, v):
+        return next((x[1] for x in liste or [] if x[0] == v), v)
+    mode = str(reg.get("mode") or "5")
+    t = (f"{reg['domicile']}{' (' + reg['dept'] + ')' if reg.get('dept') else ''}" if reg.get("domicile") else "Domicile à indiquer")
+    t += f" · {nom(r.get('modes'), mode)}" + (f" {nom(r.get('puissances'), str(reg.get('cv') or '1')).replace('Automobile - ', '')}" if mode == "5" else "")
+    t += f" · {nom(r.get('motifs'), str(reg.get('motif') or 'TENUE_DE_POSTE'))} · {len(lieux)} lieu{'x' if len(lieux) > 1 else ''}"
+    return t + (f", {a_faire} à compléter" if a_faire else "")
+
+
 def lieux_deplacements(lignes):
     vus = {}
     for l in lignes:
@@ -5741,6 +5765,7 @@ def lancer_interface():
             barre.add_cascade(label="Statistiques", menu=stats)
             depl = tk.Menu(barre, tearoff=False)
             depl.add_command(label="Relevé du mois…", command=self.fenetre_deplacements)
+            depl.add_command(label="Paramètres du relevé…", command=self.fenetre_param_deplacements)
             barre.add_cascade(label="Déplacements", menu=depl)
             impots = tk.Menu(barre, tearoff=False)
             impots.add_command(label="Jours travaillés et kilomètres…", command=self.fenetre_impots)
@@ -7519,10 +7544,11 @@ def lancer_interface():
             corps.pack(fill="both", expand=True)
             gj = ttk.LabelFrame(corps, text=" Jours du mois ", padding=8)
             gj.grid(row=0, column=0, sticky="nsew")
+            corps.rowconfigure(0, weight=1)
             ttk.Label(gj, foreground="#555", wraplength=380, justify="left",
                       text="Préremplis d'après la commande (jour avec un trajet AUTO, TC… = coché, heures de la commande). "
                            "Double-cliquez un jour (ou Espace) pour le cocher / décocher.").pack(anchor="w")
-            a_jours = ttk.Treeview(gj, columns=("c", "j", "h", "t", "l"), show="headings", height=16, selectmode="browse")
+            a_jours = ttk.Treeview(gj, columns=("c", "j", "h", "t", "l"), show="headings", height=18, selectmode="browse")
             for col, t, w in (("c", "Décl.", 45), ("j", "Jour", 85), ("h", "Service", 100), ("t", "Trajet (commande)", 150), ("l", "Lieu → ville", 210)):
                 a_jours.heading(col, text=t)
                 a_jours.column(col, width=w, anchor="center" if col == "c" else "w")
@@ -7530,58 +7556,18 @@ def lancer_interface():
             a_jours.configure(yscrollcommand=sj.set)
             a_jours.pack(side="left", fill="y", pady=(6, 0))
             sj.pack(side="left", fill="y", pady=(6, 0))
-            gl = ttk.LabelFrame(corps, text=" Lieux ", padding=8)
-            gl.grid(row=0, column=1, sticky="nsew", padx=(12, 0))
-            ttk.Label(gl, foreground="#555", wraplength=480, justify="left", text=(
-                "Ville (tirée de la commande), département et distance depuis le domicile (un aller). « Dépl. » : selon la "
-                "commande (jours avec trajet), toujours ou jamais. Le temps de trajet ne sert que si la commande n'en donne pas.")).pack(anchor="w")
-            a_lieux = ttk.Treeview(gl, columns=("n", "j", "d", "v", "p", "k", "m"), show="headings", height=9, selectmode="browse")
-            for col, t, w in (("n", "Lieu (commande)", 150), ("j", "Jours", 45), ("d", "Dépl.", 65), ("v", "Ville", 110), ("p", "Dépt", 45),
-                              ("k", "Km", 50), ("m", "Min", 40)):
-                a_lieux.heading(col, text=t)
-                a_lieux.column(col, width=w, anchor="w" if col in ("n", "v") else "center")
-            a_lieux.pack(anchor="w", pady=(6, 4))
-            bl = ttk.Frame(gl)
-            bl.pack(anchor="w")
-            ttk.Button(bl, text="Déplacement : commande / toujours / jamais", command=lambda: basculer_lieu()).pack(side="left")
-            ttk.Button(bl, text="Modifier le lieu…", command=lambda: modifier_lieu()).pack(side="left", padx=6)
-            b_tout = ttk.Button(bl, text="Calculer tous les lieux", command=lambda: tout_calculer())
-            b_tout.pack(side="left")
-            gr = ttk.LabelFrame(gl, text=" Réglages du relevé ", padding=8)
-            gr.pack(fill="x", pady=(10, 0))
-            R = RELEVE
-            v_dom, v_dpt = tk.StringVar(), tk.StringVar()
-            v_mode, v_cv, v_motif, v_prec = tk.StringVar(), tk.StringVar(), tk.StringVar(), tk.StringVar()
-            ttk.Label(gr, text="Ville de domicile").grid(row=0, column=0, sticky="w")
-            e_dom = ttk.Entry(gr, textvariable=v_dom, width=24)
-            e_dom.grid(row=0, column=1, sticky="w", padx=4, pady=2)
-            ttk.Label(gr, text="Département").grid(row=0, column=2, sticky="w", padx=(8, 0))
-            e_dpt = ttk.Entry(gr, textvariable=v_dpt, width=5)
-            e_dpt.grid(row=0, column=3, sticky="w", padx=4)
-            listes = (("Mode de transport", v_mode, "modes", "mode", "5"), ("Véhicule personnel", v_cv, "puissances", "cv", "1"),
-                      ("Motif", v_motif, "motifs", "motif", "TENUE_DE_POSTE"))
-            for i, (t, v, cle, _k, _d) in enumerate(listes):
-                ttk.Label(gr, text=t).grid(row=1 + i, column=0, sticky="w")
-                cb = ttk.Combobox(gr, textvariable=v, state="readonly", width=26, values=[x[1] for x in R.get(cle) or []])
-                cb.grid(row=1 + i, column=1, columnspan=3, sticky="w", padx=4, pady=2)
-                cb.bind("<<ComboboxSelected>>", lambda _e, cle=cle, k=_k, v=v: maj(lambda o: o.__setitem__(
-                    k, next((x[0] for x in R.get(cle) or [] if x[1] == v.get()), ""))))
-            ttk.Label(gr, text="Précision").grid(row=4, column=0, sticky="w")
-            cbp = ttk.Combobox(gr, textvariable=v_prec, state="readonly", width=26, values=["Intitulé ou code de la commande", "Rien"])
-            cbp.grid(row=4, column=1, columnspan=3, sticky="w", padx=4, pady=2)
-            cbp.bind("<<ComboboxSelected>>", lambda _e: maj(lambda o: o.__setitem__("precision", "vide" if v_prec.get() == "Rien" else "intitule")))
-            for e, k, v in ((e_dom, "domicile", v_dom), (e_dpt, "dept", v_dpt)):
-                e.bind("<FocusOut>", lambda _e, k=k, v=v: maj(lambda o: o.__setitem__(k, v.get().strip())) if v.get().strip() != (reg().get(k) or "") else None)
-                e.bind("<Return>", lambda _e, k=k, v=v: maj(lambda o: o.__setitem__(k, v.get().strip())))
-            corps.columnconfigure(1, weight=1)
+            corps.columnconfigure(0, weight=1)
+            l_param = ttk.Label(c, foreground="#555", wraplength=900, justify="left")
             bb = ttk.Frame(c)
             bb.pack(fill="x", pady=(10, 0))
-            ttk.Button(bb, text="Préparer la page du site (HTML)…", command=lambda: preparer()).pack(side="left")
+            ttk.Button(bb, text="Paramètres du relevé…", command=lambda: self.fenetre_param_deplacements(apres=remplir)).pack(side="left")
+            ttk.Button(bb, text="Préparer la page du site (HTML)…", command=lambda: preparer()).pack(side="left", padx=6)
             b_dec = ttk.Button(bb, text="Marquer le mois comme déclaré", command=lambda: declarer())
             b_dec.pack(side="left", padx=6)
             ttk.Button(bb, text="Fermer", command=fen.destroy).pack(side="right")
+            l_param.pack(anchor="w", pady=(6, 0))
             ttk.Label(c, foreground="#555", wraplength=900, justify="left", text=(
-                "Ouvrez la page sur le PC où vous allez sur le site des relevés : elle contient le favori qui remplit les fiches une par "
+                "Lieux, domicile, transport et motif : bouton « Paramètres du relevé… ». Ouvrez la page sur le PC où vous allez sur le site des relevés : elle contient le favori qui remplit les fiches une par "
                 "une. Il ne valide et n'envoie jamais le relevé.")).pack(anchor="w", pady=(6, 0))
             etat = {"L": [], "lieux": []}
 
@@ -7617,24 +7603,8 @@ def lancer_interface():
                         f"{x['code']} → {x['ville']}"))
                 if sel and a_jours.exists(sel[0]):
                     a_jours.selection_set(sel[0])
-                sl = a_lieux.selection()
-                a_lieux.delete(*a_lieux.get_children())
-                etat["lieux"] = lieux_deplacements(L)
-                for x in etat["lieux"]:
-                    rl = (r.get("lieux") or {}).get(x["cle"]) or {}
-                    dep_ = rl.get("dep")
-                    a_lieux.insert("", "end", iid=x["cle"], values=(x["nom"], x["jours"], "oui" if dep_ is True else "non" if dep_ is False else
-                                                                     f"cde {x['trajets']}/{x['jours']}", x["ville"],
-                                                                     x["dept"], str(x["km"] or "").replace(".", ","), x["min"] or ""))
-                if sl and a_lieux.exists(sl[0]):
-                    a_lieux.selection_set(sl[0])
-                for v, cle, k, d in ((v_mode, "modes", "mode", "5"), (v_cv, "puissances", "cv", "1"), (v_motif, "motifs", "motif", "TENUE_DE_POSTE")):
-                    v.set(next((x[1] for x in R.get(cle) or [] if x[0] == str(r.get(k) or d)), ""))
-                v_prec.set("Rien" if r.get("precision") == "vide" else "Intitulé ou code de la commande")
-                if fen.focus_get() is not e_dom:
-                    v_dom.set(r.get("domicile") or "")
-                if fen.focus_get() is not e_dpt:
-                    v_dpt.set(r.get("dept") or "")
+                l_param.config(text="Paramètres : " + resume_param_deplacements(r, self.pl.jours, a, m, self.pl.greves,
+                                                                               dict(lire_prefs().get("impots_codes") or {})))
 
             def changer(n):
                 a, m = mois_courant()
@@ -7650,6 +7620,150 @@ def lancer_interface():
                 maj(lambda o: o.setdefault("jours", {}).__setitem__(x["date"], not x["coche"]))
             a_jours.bind("<Double-1>", basculer_jour)
             a_jours.bind("<space>", basculer_jour)
+
+            def declarer():
+                a, m = mois_courant()
+                k = f"{a}-{m:02d}"
+
+                def f(o):
+                    dd = o.setdefault("declares", {})
+                    if dd.get(k):
+                        dd.pop(k)
+                    else:
+                        dd[k] = dt.date.today().isoformat()
+                maj(f)
+
+            def preparer():
+                a, m = mois_courant()
+                don = donnees_releve(lignes(), reg())
+                if not don["lignes"]:
+                    messagebox.showinfo("Relevé de déplacements", "Aucun jour coché pour ce mois.", parent=fen)
+                    return
+                ch = filedialog.asksaveasfilename(parent=fen, title="Enregistrer la page du relevé",
+                                                  initialfile=f"Relevé déplacements {MOIS_LONG[m - 1]} {a}.html",
+                                                  defaultextension=".html", filetypes=[("Page web", "*.html")])
+                if not ch:
+                    return
+                try:
+                    html_ = page_releve(don, a, m, script_releve(), version_appli())
+                    with open(ch, "w", encoding="utf-8") as f:
+                        f.write(html_)
+                except OSError as ex:
+                    messagebox.showerror("Relevé de déplacements", f"Page impossible : {ex}", parent=fen)
+                    return
+                msg = f"Page enregistrée : {len(don['lignes'])} déplacement(s)."
+                if don["manques"]:
+                    msg += "\n\nÀ compléter d'abord : " + ", ".join(don["manques"]) + "."
+                self.statut.config(text=f"Page du relevé enregistrée : {ch}")
+                (messagebox.showwarning if don["manques"] else messagebox.showinfo)("Relevé de déplacements", msg, parent=fen)
+            remplir()
+
+        def fenetre_param_deplacements(self, apres=None):
+            """Paramètres du relevé de déplacements : lieux (commandes des 12 mois jusqu'au mois choisi), domicile,
+            transport, motif, précision. Même contenu que l'écran « Paramètres du relevé » du téléphone."""
+            if getattr(self, "_fen_param_dep", None) is not None and self._fen_param_dep.winfo_exists():
+                self._fen_param_dep.lift()
+                return
+            fen = tk.Toplevel(self)
+            self._fen_param_dep = fen
+            fen.title("Paramètres du relevé de déplacements")
+            fen.transient(self)
+            c = ttk.Frame(fen, padding=14)
+            c.pack(fill="both", expand=True)
+
+            def reg():
+                return dict(lire_prefs().get("deplacements") or {})
+
+            def maj(f):
+                o = json.loads(json.dumps(reg()))
+                f(o)
+                ecrire_pref("deplacements", o)
+                remplir()
+                if apres:
+                    try:
+                        apres()
+                    except tk.TclError:
+                        pass
+
+            def mois_courant():
+                m = reg().get("mois") or ""
+                if re.fullmatch(r"\d{4}-\d{2}", m):
+                    return int(m[:4]), int(m[5:7])
+                d = dt.date.today().replace(day=1) - dt.timedelta(days=1)
+                return d.year, d.month
+
+            def lignes():
+                a, m = mois_courant()
+                return lignes_periode_deplacements(self.pl.jours, a, m, reg(), self.pl.greves, dict(lire_prefs().get("impots_codes") or {}))
+            etat = {"L": [], "lieux": []}
+            gl = ttk.LabelFrame(c, text=" Lieux (commandes des 12 derniers mois) ", padding=8)
+            gl.pack(fill="both", expand=True)
+            ttk.Label(gl, foreground="#555", wraplength=480, justify="left", text=(
+                "Ville (tirée de la commande), département et distance depuis le domicile (un aller). « Dépl. » : selon la "
+                "commande (jours avec trajet), toujours ou jamais. Le temps de trajet ne sert que si la commande n'en donne pas.")).pack(anchor="w")
+            a_lieux = ttk.Treeview(gl, columns=("n", "j", "d", "v", "p", "k", "m"), show="headings", height=14, selectmode="browse")
+            for col, t, w in (("n", "Lieu (commande)", 150), ("j", "Jours", 45), ("d", "Dépl.", 65), ("v", "Ville", 110), ("p", "Dépt", 45),
+                              ("k", "Km", 50), ("m", "Min", 40)):
+                a_lieux.heading(col, text=t)
+                a_lieux.column(col, width=w, anchor="w" if col in ("n", "v") else "center")
+            a_lieux.pack(anchor="w", pady=(6, 4))
+            bl = ttk.Frame(gl)
+            bl.pack(anchor="w")
+            ttk.Button(bl, text="Déplacement : commande / toujours / jamais", command=lambda: basculer_lieu()).pack(side="left")
+            ttk.Button(bl, text="Modifier le lieu…", command=lambda: modifier_lieu()).pack(side="left", padx=6)
+            b_tout = ttk.Button(bl, text="Calculer tous les lieux", command=lambda: tout_calculer())
+            b_tout.pack(side="left")
+            gr = ttk.LabelFrame(c, text=" Domicile, transport et fiche du site ", padding=8)
+            gr.pack(fill="x", pady=(10, 0))
+            R = RELEVE
+            v_dom, v_dpt = tk.StringVar(), tk.StringVar()
+            v_mode, v_cv, v_motif, v_prec = tk.StringVar(), tk.StringVar(), tk.StringVar(), tk.StringVar()
+            ttk.Label(gr, text="Ville de domicile").grid(row=0, column=0, sticky="w")
+            e_dom = ttk.Entry(gr, textvariable=v_dom, width=24)
+            e_dom.grid(row=0, column=1, sticky="w", padx=4, pady=2)
+            ttk.Label(gr, text="Département").grid(row=0, column=2, sticky="w", padx=(8, 0))
+            e_dpt = ttk.Entry(gr, textvariable=v_dpt, width=5)
+            e_dpt.grid(row=0, column=3, sticky="w", padx=4)
+            listes = (("Mode de transport", v_mode, "modes", "mode", "5"), ("Véhicule personnel", v_cv, "puissances", "cv", "1"),
+                      ("Motif", v_motif, "motifs", "motif", "TENUE_DE_POSTE"))
+            for i, (t, v, cle, _k, _d) in enumerate(listes):
+                ttk.Label(gr, text=t).grid(row=1 + i, column=0, sticky="w")
+                cb = ttk.Combobox(gr, textvariable=v, state="readonly", width=26, values=[x[1] for x in R.get(cle) or []])
+                cb.grid(row=1 + i, column=1, columnspan=3, sticky="w", padx=4, pady=2)
+                cb.bind("<<ComboboxSelected>>", lambda _e, cle=cle, k=_k, v=v: maj(lambda o: o.__setitem__(
+                    k, next((x[0] for x in R.get(cle) or [] if x[1] == v.get()), ""))))
+            ttk.Label(gr, text="Précision").grid(row=4, column=0, sticky="w")
+            cbp = ttk.Combobox(gr, textvariable=v_prec, state="readonly", width=26, values=["Intitulé ou code de la commande", "Rien"])
+            cbp.grid(row=4, column=1, columnspan=3, sticky="w", padx=4, pady=2)
+            cbp.bind("<<ComboboxSelected>>", lambda _e: maj(lambda o: o.__setitem__("precision", "vide" if v_prec.get() == "Rien" else "intitule")))
+            for e, k, v in ((e_dom, "domicile", v_dom), (e_dpt, "dept", v_dpt)):
+                e.bind("<FocusOut>", lambda _e, k=k, v=v: maj(lambda o: o.__setitem__(k, v.get().strip())) if v.get().strip() != (reg().get(k) or "") else None)
+                e.bind("<Return>", lambda _e, k=k, v=v: maj(lambda o: o.__setitem__(k, v.get().strip())))
+            ttk.Button(c, text="Fermer", command=fen.destroy).pack(anchor="e", pady=(10, 0))
+
+            def remplir():
+                if not fen.winfo_exists():
+                    return
+                r = reg()
+                etat["L"] = lignes()
+                sl = a_lieux.selection()
+                a_lieux.delete(*a_lieux.get_children())
+                etat["lieux"] = lieux_deplacements(etat["L"])
+                for x in etat["lieux"]:
+                    rl = (r.get("lieux") or {}).get(x["cle"]) or {}
+                    dep_ = rl.get("dep")
+                    a_lieux.insert("", "end", iid=x["cle"], values=(x["nom"], x["jours"], "oui" if dep_ is True else "non" if dep_ is False else
+                                                                     f"cde {x['trajets']}/{x['jours']}", x["ville"],
+                                                                     x["dept"], str(x["km"] or "").replace(".", ","), x["min"] or ""))
+                if sl and a_lieux.exists(sl[0]):
+                    a_lieux.selection_set(sl[0])
+                for v, cle, k, d in ((v_mode, "modes", "mode", "5"), (v_cv, "puissances", "cv", "1"), (v_motif, "motifs", "motif", "TENUE_DE_POSTE")):
+                    v.set(next((x[1] for x in R.get(cle) or [] if x[0] == str(r.get(k) or d)), ""))
+                v_prec.set("Rien" if r.get("precision") == "vide" else "Intitulé ou code de la commande")
+                if fen.focus_get() is not e_dom:
+                    v_dom.set(r.get("domicile") or "")
+                if fen.focus_get() is not e_dpt:
+                    v_dpt.set(r.get("dept") or "")
 
             def basculer_lieu():
                 s = a_lieux.selection()
@@ -7794,41 +7908,6 @@ def lancer_interface():
                     (messagebox.showwarning if ko else messagebox.showinfo)("Lieux", msg, parent=fen)
                 threading.Thread(target=travail, daemon=True).start()
 
-            def declarer():
-                a, m = mois_courant()
-                k = f"{a}-{m:02d}"
-
-                def f(o):
-                    dd = o.setdefault("declares", {})
-                    if dd.get(k):
-                        dd.pop(k)
-                    else:
-                        dd[k] = dt.date.today().isoformat()
-                maj(f)
-
-            def preparer():
-                a, m = mois_courant()
-                don = donnees_releve(lignes(), reg())
-                if not don["lignes"]:
-                    messagebox.showinfo("Relevé de déplacements", "Aucun jour coché pour ce mois.", parent=fen)
-                    return
-                ch = filedialog.asksaveasfilename(parent=fen, title="Enregistrer la page du relevé",
-                                                  initialfile=f"Relevé déplacements {MOIS_LONG[m - 1]} {a}.html",
-                                                  defaultextension=".html", filetypes=[("Page web", "*.html")])
-                if not ch:
-                    return
-                try:
-                    html_ = page_releve(don, a, m, script_releve(), version_appli())
-                    with open(ch, "w", encoding="utf-8") as f:
-                        f.write(html_)
-                except OSError as ex:
-                    messagebox.showerror("Relevé de déplacements", f"Page impossible : {ex}", parent=fen)
-                    return
-                msg = f"Page enregistrée : {len(don['lignes'])} déplacement(s)."
-                if don["manques"]:
-                    msg += "\n\nÀ compléter d'abord : " + ", ".join(don["manques"]) + "."
-                self.statut.config(text=f"Page du relevé enregistrée : {ch}")
-                (messagebox.showwarning if don["manques"] else messagebox.showinfo)("Relevé de déplacements", msg, parent=fen)
             remplir()
 
         def fenetre_stats(self):
@@ -8367,11 +8446,8 @@ def lancer_interface():
             liste.pack(fill="both", expand=True)
 
             def remplir():
-                for w in liste.winfo_children() + liste_avis.winfo_children():
+                for w in liste.winfo_children():
                     w.destroy()
-                if not lire_prefs().get("dii_avis"):
-                    ttk.Label(liste_avis, text="Aucun avis reçu pour l'instant.", foreground="#555").pack(anchor="w")
-                self._lignes_avis_dii(liste_avis, None, remplir, 640)
                 for i, (emp, chemin) in enumerate(connues):
                     recu = self.pl.recus_mail.get(emp, {})
                     conf = self.pl.confirmations.get(emp)
