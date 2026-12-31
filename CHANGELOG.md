@@ -7,6 +7,10 @@ Numéro de version : **MAJEUR.MINEUR.CORRECTIF**
 
 Chaque version existe pour le téléphone (`PlanningCommandes.apk` manuelle, `PlanningCommandes-mail.apk`, et depuis 2.9.0 `PlanningCommandes-lecture.apk` pour un proche) et pour Windows (`PlanningPDF.exe` manuelle, `PlanningPDF-mail.exe`). Le « numéro de fabrication » (N) est celui de GitHub ; chaque fabrication est gardée sur la page Releases (« Version X.Y.Z (fabrication N) »).
 
+## 2.29.1 — 31 décembre 2026
+
+**Relevé de déplacements sans kilomètres (PC et téléphone)** (demande de l'utilisateur : le cumul des km n'est pas utile) : plus de km ni de type de véhicule envoyés au site, plus de « km de … » à compléter, plus de colonne ni de champ km pour les lieux. « Calculer » devient « Trouver » : il cherche seulement le département du lieu (et le temps de trajet, utile si la commande n'en donne pas).
+
 ## 2.29.0 — 31 décembre 2026
 
 **Relevé de déplacements : partie « Paramètres du relevé » (PC et téléphone)** (demande de l'utilisateur) :
