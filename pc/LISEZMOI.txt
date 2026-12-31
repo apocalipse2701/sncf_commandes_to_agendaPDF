@@ -146,6 +146,9 @@ DOSSIER « commande »
     et kilomètres domicile – travail (km domicile – gare d'attache × 2 par jour) ;
     « Calculer la distance… » : km domicile – gare d'attache calculés en ligne (IGN) ;
     « Frais réels ou 10 % ?… » : simulation (salaire, voiture, repas…) ;
+    Menu Déplacements › Relevé du mois… : jours de déplacement pris dans les
+    commandes, lieux (ville, km, trajet), page HTML avec un favori qui remplit
+    le site des relevés fiche par fiche (sans jamais l'envoyer) ;
     « Lire une fiche de paie (PDF)… » : salaire net imposable (cumul de
     décembre) et allocations exonérées repris de la fiche (montants seuls) ;
     « Vérifier que l'année est complète… » : jours sans commande de l'année,

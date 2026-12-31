@@ -404,6 +404,7 @@ details.etape h3 { font-size: .95rem; margin: 14px 0 6px; }
       <div class="carte"><ul class="liste menu-reglages">
         <li id="menu-aide"><button class="ligne" data-page="aide"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.5M12 17h.01"/></svg></span><span class="txt"><b>Aide au paramétrage</b><small id="res-aide"></small></span><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></li>
         <li id="menu-stats"><button class="ligne" data-page="stats"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span class="txt"><b>Statistiques</b><small id="res-stats"></small></span><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></li>
+        <li id="menu-deplacements"><button class="ligne" data-page="deplacements"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M7 17l1.5-6h7L17 17M9 11V7h6v4M7 20a1.5 1.5 0 1 0 0-.01M17 20a1.5 1.5 0 1 0 0-.01"/></svg></span><span class="txt"><b>Relevé de déplacements</b><small id="res-deplacements"></small></span><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></li>
         <li id="menu-impots"><button class="ligne" data-page="impots"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><span class="txt"><b>Impôts</b><small id="res-impots"></small></span><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></li>
         <li id="menu-apparence"><button class="ligne" data-page="apparence"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M12 3.5a8.5 8.5 0 0 1 0 17" fill="currentColor"/></svg></span><span class="txt"><b>Apparence</b><small id="res-apparence"></small></span><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></li>
         <li id="menu-codes"><button class="ligne" data-page="codes"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M4 12h16M4 17h7"/><circle cx="18" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg></span><span class="txt"><b>Codes et couleurs</b><small id="res-codes"></small></span><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></li>
@@ -668,6 +669,46 @@ details.etape h3 { font-size: .95rem; margin: 14px 0 6px; }
       </div>
     </div>
     </div>
+    <div class="page-reglage" data-page="deplacements" hidden>
+    <div class="bloc">
+      <div class="rangee" style="justify-content:space-between;margin:0 0 10px">
+        <button class="btn icone" id="dep-prec" type="button" aria-label="Mois précédent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <b id="dep-mois" style="font-size:1.2rem"></b>
+        <button class="btn icone" id="dep-suiv" type="button" aria-label="Mois suivant"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+      </div>
+      <div class="carte"><div class="pad">
+        <div style="font-size:1.6rem;font-weight:700;line-height:1.15" id="dep-total"></div>
+        <p class="discret" style="margin:6px 0 0" id="dep-info"></p>
+        <p style="margin:8px 0 0" id="dep-etat"></p>
+      </div></div>
+      <h2>Jours du mois</h2>
+      <div class="carte"><div class="pad">
+        <p class="discret" style="margin:0 0 8px">Cochez les jours à déclarer. Un lieu marqué « déplacement » coche tous ses jours ; vous pouvez ensuite décocher ou cocher un jour à part.</p>
+        <ul class="liste" id="dep-jours"></ul>
+      </div></div>
+      <h2>Lieux</h2>
+      <div class="carte"><div class="pad">
+        <p class="discret" style="margin:0 0 8px">Pour chaque lieu (intitulé ou code de la commande) : ville et département à déclarer, distance et temps de trajet depuis le domicile (un aller). « Calculer » les trouve avec la cartographie de l'IGN. Les heures déclarées = prise de service moins le trajet, fin de service plus le trajet.</p>
+        <ul class="liste" id="dep-lieux"></ul>
+      </div></div>
+      <h2>Réglages du relevé</h2>
+      <div class="carte"><div class="pad">
+        <div class="grille-champs">
+          <label class="champ" for="dep-domicile">Ville de domicile (départ et retour)<input id="dep-domicile" type="text" autocomplete="off" placeholder="ex. Valmont"></label>
+          <label class="champ" for="dep-dept">Département du domicile<input id="dep-dept" type="text" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="ex. 08"></label>
+          <label class="champ" for="dep-mode">Mode de transport<select id="dep-mode"></select></label>
+          <label class="champ" for="dep-cv">Véhicule personnel<select id="dep-cv"></select></label>
+          <label class="champ" for="dep-motif">Motif<select id="dep-motif"></select></label>
+          <label class="champ" for="dep-precision">Précision<select id="dep-precision"><option value="intitule">Intitulé ou code de la commande</option><option value="vide">Rien</option></select></label>
+        </div>
+      </div></div>
+      <div class="rangee" style="margin-top:14px">
+        <button class="btn accent" id="dep-page" type="button">Préparer la page du site (HTML)</button>
+        <button class="btn" id="dep-declare" type="button">Marquer le mois comme déclaré</button>
+      </div>
+      <p class="discret" style="margin:8px 0 0">Ouvrez la page sur le PC où vous allez sur le site des relevés (envoyez-la vous par mail par exemple) : elle contient le favori qui remplit les fiches une par une. Il ne valide et n'envoie jamais le relevé.</p>
+    </div>
+    </div>
     <div class="page-reglage" data-page="impots" hidden>
     <div class="bloc">
       <div class="rangee" style="justify-content:space-between;margin:0 0 10px">
@@ -820,8 +861,9 @@ var __async = (__this, __arguments, generator) => {
     step((generator = generator.apply(__this, __arguments)).next());
   });
 };
-window.REGLES = { "_lisezmoi": "R\xE8gles communes au programme PC (planning_pdf.py) et \xE0 la version mobile (mobile/src). Modifier ici change les deux apr\xE8s \xAB python mobile/construire.py \xBB et une nouvelle fabrication de l'exe.", "codes_repos": ["RP", "RU", "RQ", "CA", "RN", "RM", "CET", "JF", "VT", "RS"], "fond_bloque": { "_lisezmoi": "Codes dont la couleur de fond est impos\xE9e (non modifiable dans l'\xE9diteur, et appliqu\xE9e m\xEAme s'ils sont absents de codes.txt) : la liste ci-dessous + tous les codes_repos + les codes qui correspondent au motif (F0, F1\u2026 F9).", "couleur": "orange", "codes": ["C", "AH", "RP", "RPP", "F", "FV"], "motif": "^F[0-9]$" }, "couleurs": { "bleu": [214, 230, 250], "vert": [215, 240, 215], "violet": [228, 215, 245], "orange": [255, 221, 186], "jaune": [255, 245, 180], "rose": [252, 220, 235], "rouge": [250, 205, 205], "turquoise": [205, 240, 238], "gris": [225, 225, 225], "beige": [245, 235, 215], "marron": [230, 210, 190], "blanc": [255, 255, 255], "noir": [45, 45, 45], "gris fonce": [100, 100, 100], "gris fonc\xE9": [100, 100, 100], "bleu fonce": [40, 70, 130], "bleu fonc\xE9": [40, 70, 130], "vert fonce": [40, 110, 60], "vert fonc\xE9": [40, 110, 60], "rouge fonce": [150, 40, 40], "rouge fonc\xE9": [150, 40, 40] }, "themes": { "base": { "fond": [255, 255, 255], "titre": [90, 90, 90], "annee": [60, 60, 60], "trait": [85, 85, 85], "grille": [190, 190, 190], "weekend": [252, 226, 226], "weekend_entete": [248, 208, 208], "entete": null, "entete_txt": [85, 85, 85], "entete_txt_we": [175, 75, 75], "hors_mois": null, "chiffre": [80, 80, 80], "chiffre_we": [175, 75, 75], "txt": [35, 35, 35], "txt_doux": [95, 95, 95], "txt_repos": [150, 150, 150], "gros": [140, 80, 25] }, "liste": { "Classique": {}, "Bleu moderne": { "titre": [31, 78, 121], "annee": [31, 78, 121], "trait": [31, 78, 121], "grille": [200, 212, 226], "weekend": [234, 241, 250], "weekend_entete": [21, 58, 95], "entete": [31, 78, 121], "entete_txt": [255, 255, 255], "entete_txt_we": [255, 210, 120], "hors_mois": [246, 248, 251], "chiffre": [31, 78, 121], "chiffre_we": [200, 110, 30], "gros": [31, 78, 121] }, "Minimal": { "titre": [40, 40, 40], "annee": [120, 120, 120], "trait": [40, 40, 40], "grille": [225, 225, 225], "weekend": [245, 245, 245], "weekend_entete": [255, 255, 255], "entete_txt": [120, 120, 120], "entete_txt_we": [120, 120, 120], "chiffre": [40, 40, 40], "chiffre_we": [40, 40, 40], "gros": [70, 70, 70] }, "Contraste (impression)": { "titre": [0, 0, 0], "annee": [0, 0, 0], "trait": [0, 0, 0], "grille": [60, 60, 60], "weekend": [255, 246, 190], "weekend_entete": [255, 230, 120], "entete_txt": [0, 0, 0], "entete_txt_we": [0, 0, 0], "chiffre": [0, 0, 0], "chiffre_we": [0, 0, 0], "txt": [0, 0, 0], "txt_doux": [40, 40, 40], "txt_repos": [90, 90, 90], "gros": [0, 0, 0] }, "Vert sauge": { "titre": [62, 99, 72], "annee": [62, 99, 72], "trait": [62, 99, 72], "grille": [200, 216, 204], "weekend": [232, 242, 234], "weekend_entete": [62, 99, 72], "entete": [94, 135, 104], "entete_txt": [255, 255, 255], "entete_txt_we": [255, 255, 255], "chiffre": [62, 99, 72], "chiffre_we": [160, 90, 60], "gros": [62, 99, 72] }, "S\xE9pia": { "fond": [253, 248, 238], "titre": [120, 84, 50], "annee": [120, 84, 50], "trait": [120, 84, 50], "grille": [222, 205, 180], "weekend": [246, 232, 212], "weekend_entete": [236, 214, 184], "entete_txt": [120, 84, 50], "entete_txt_we": [160, 70, 40], "hors_mois": [247, 240, 228], "chiffre": [110, 80, 50], "chiffre_we": [160, 70, 40], "txt": [60, 42, 25], "txt_doux": [115, 90, 65], "txt_repos": [165, 140, 115], "gros": [140, 70, 30] }, "Sombre": { "fond": [32, 34, 38], "titre": [200, 205, 212], "annee": [170, 175, 185], "trait": [150, 155, 165], "grille": [70, 74, 82], "weekend": [58, 40, 44], "weekend_entete": [78, 48, 54], "entete": [45, 48, 54], "entete_txt": [220, 222, 228], "entete_txt_we": [240, 150, 150], "hors_mois": [26, 27, 30], "chiffre": [215, 218, 224], "chiffre_we": [240, 150, 150], "txt": [235, 236, 240], "txt_doux": [180, 184, 190], "txt_repos": [130, 134, 140], "gros": [255, 190, 110] } } }, "_lisezmoi_mail": "Bo\xEEtes mail propos\xE9es dans les r\xE9glages \xAB Commandes par mail \xBB (PC et Android) : choisir le fournisseur remplit le serveur IMAP (SSL) ; il est aussi reconnu d'apr\xE8s le domaine de l'adresse. Aide affich\xE9e sous la liste.", "fournisseurs_mail": [{ "id": "free", "nom": "Free", "serveur": "imap.free.fr", "port": 993, "smtp": "smtp.free.fr", "port_smtp": 465, "domaines": ["free.fr", "freesbee.fr", "libertysurf.fr"], "aide": "Adresse compl\xE8te et mot de passe habituel de la bo\xEEte Free." }, { "id": "orange", "nom": "Orange / Wanadoo", "serveur": "imap.orange.fr", "port": 993, "smtp": "smtp.orange.fr", "port_smtp": 465, "domaines": ["orange.fr", "wanadoo.fr"], "aide": "Mot de passe de la bo\xEEte Orange. Si la connexion est refus\xE9e : dans l'Espace client Orange, autorisez l'acc\xE8s des logiciels de messagerie (IMAP) ou cr\xE9ez le mot de passe d\xE9di\xE9 qu'il propose." }, { "id": "sfr", "nom": "SFR / Neuf", "serveur": "imap.sfr.fr", "port": 993, "smtp": "smtp.sfr.fr", "port_smtp": 465, "domaines": ["sfr.fr", "neuf.fr", "cegetel.net", "club-internet.fr"], "aide": "Adresse compl\xE8te et mot de passe habituel de la bo\xEEte SFR." }, { "id": "bbox", "nom": "Bouygues Telecom (Bbox)", "serveur": "imap.bbox.fr", "port": 993, "smtp": "smtp.bbox.fr", "port_smtp": 465, "domaines": ["bbox.fr"], "aide": "Adresse compl\xE8te et mot de passe habituel de la bo\xEEte Bbox." }, { "id": "laposte", "nom": "La Poste (laposte.net)", "serveur": "imap.laposte.net", "port": 993, "smtp": "smtp.laposte.net", "port_smtp": 465, "domaines": ["laposte.net"], "aide": "Adresse compl\xE8te et mot de passe habituel. Si la connexion est refus\xE9e : dans les r\xE9glages de laposte.net, autorisez l'acc\xE8s par un logiciel de messagerie." }, { "id": "gmail", "nom": "Gmail", "serveur": "imap.gmail.com", "port": 993, "smtp": "smtp.gmail.com", "port_smtp": 465, "domaines": ["gmail.com", "googlemail.com"], "aide": "Mot de passe d'application obligatoire (le mot de passe Google habituel est refus\xE9) : Compte Google \u203A S\xE9curit\xE9 \u203A Validation en deux \xE9tapes (\xE0 activer) \u203A Mots de passe des applications." }, { "id": "yahoo", "nom": "Yahoo", "serveur": "imap.mail.yahoo.com", "port": 993, "smtp": "smtp.mail.yahoo.com", "port_smtp": 465, "domaines": ["yahoo.fr", "yahoo.com", "ymail.com", "rocketmail.com"], "aide": "Mot de passe d'application obligatoire : Compte Yahoo \u203A S\xE9curit\xE9 du compte \u203A G\xE9n\xE9rer un mot de passe d'application." }, { "id": "icloud", "nom": "iCloud (Apple)", "serveur": "imap.mail.me.com", "port": 993, "smtp": "smtp.mail.me.com", "port_smtp": 587, "domaines": ["icloud.com", "me.com", "mac.com"], "aide": "Mot de passe d'application obligatoire : account.apple.com \u203A Connexion et s\xE9curit\xE9 \u203A Mots de passe pour app." }, { "id": "gmx", "nom": "GMX", "serveur": "imap.gmx.net", "port": 993, "smtp": "mail.gmx.net", "port_smtp": 587, "domaines": ["gmx.fr", "gmx.com", "gmx.net", "gmx.de"], "aide": "Mot de passe habituel. Activez d'abord l'acc\xE8s POP3/IMAP dans les param\xE8tres de la bo\xEEte GMX." }, { "id": "infomaniak", "nom": "Infomaniak (ik.me)", "serveur": "mail.infomaniak.com", "port": 993, "smtp": "mail.infomaniak.com", "port_smtp": 465, "domaines": ["ik.me", "etik.com", "ikmail.com"], "aide": "Cr\xE9ez un mot de passe d'appareil dans les r\xE9glages de l'adresse (Infomaniak Mail) et utilisez-le ici." }, { "id": "autre", "nom": "Autre fournisseur", "serveur": "", "port": 993, "smtp": "", "port_smtp": 465, "domaines": [], "aide": "Indiquez le serveur IMAP de votre fournisseur (connexion s\xE9curis\xE9e SSL, port 993 en g\xE9n\xE9ral) et, pour envoyer les confirmations, son serveur SMTP (port 465 en SSL, ou 587 avec STARTTLS) : ils figurent dans son aide \xAB configurer un logiciel de messagerie \xBB." }], "mail_non_pris_en_charge": { "domaines": ["outlook.fr", "outlook.com", "hotmail.fr", "hotmail.com", "live.fr", "live.com", "msn.com", "proton.me", "protonmail.com", "pm.me"], "message": "Cette bo\xEEte ne peut pas \xEAtre relev\xE9e : Microsoft (Outlook, Hotmail, Live) exige une connexion \xAB Se connecter avec Microsoft \xBB et Proton Mail n'a pas d'acc\xE8s IMAP direct. Faites suivre automatiquement les commandes vers une autre bo\xEEte (Free, Orange, Gmail\u2026) et indiquez celle-ci." }, "_lisezmoi_contrairement": "Bulletin \xAB Contrairement \xBB (reconnu \xE0 son nom de fichier) : ses jours modifi\xE9s ont le num\xE9ro en violet (couleur_modifie : clair = sur une case claire, sombre = sur une case fonc\xE9e), et un avis jaune \xE9crit en rouge reste affich\xE9 jusqu'\xE0 \xAB Valider \xBB.", "contrairement": { "mot": "contrairement", "couleur_modifie": { "clair": [123, 31, 162], "sombre": [225, 180, 255] }, "avis_fond": [255, 245, 157], "avis_texte": [198, 40, 40] }, "_lisezmoi_confirmation": "Message de confirmation de r\xE9ception envoy\xE9 \xE0 l'exp\xE9diteur d'une commande (bouton \xAB Confirmer la r\xE9ception \xBB). Valeurs par d\xE9faut, modifiables dans les r\xE9glages. Champs remplac\xE9s : {type} (commande / contrairement), {debut}, {fin}, {edition}, {agent}, {fichier}.", "confirmation": { "sujet": "Bien re\xE7u : {type} du {debut} au {fin}", "corps": "Bonjour,\n\nJe vous confirme la bonne r\xE9ception de la {type} du {debut} au {fin} (\xE9dition du {edition}).\n\nCordialement,\n{agent}" }, "_lisezmoi_fiscal": "Simulation frais r\xE9els / abattement de 10 % (section Imp\xF4ts, PC et t\xE9l\xE9phone). Param\xE8tres officiels les plus r\xE9cents (d\xE9claration 2026 sur les revenus 2025) : \xE0 mettre \xE0 jour chaque ann\xE9e. bareme_ir : [plafond de la tranche par part (null = au-del\xE0), taux] ; bareme_km : par puissance (CV, 7 = 7 CV et plus), [jusqu'\xE0 d km (null = au-del\xE0), coefficient, montant fixe] ; voiture \xE9lectrique : major\xE9e de 20 %.", "fiscal": { "revenus": 2025, "abattement": { "taux": 0.1, "minimum": 509, "maximum": 14555 }, "repas_domicile": 5.45, "distance_max_aller": 40, "bareme_ir": [[11600, 0], [29579, 0.11], [84577, 0.3], [181917, 0.41], [null, 0.45]], "bareme_km": { "3": [[5e3, 0.529, 0], [2e4, 0.316, 1065], [null, 0.37, 0]], "4": [[5e3, 0.606, 0], [2e4, 0.34, 1330], [null, 0.407, 0]], "5": [[5e3, 0.636, 0], [2e4, 0.357, 1395], [null, 0.427, 0]], "6": [[5e3, 0.665, 0], [2e4, 0.374, 1457], [null, 0.447, 0]], "7": [[5e3, 0.697, 0], [2e4, 0.394, 1515], [null, 0.47, 0]] }, "majoration_electrique": 0.2 }, "_lisezmoi_fiche_paie": "Lecture d'une fiche de paie PDF (Imp\xF4ts \u203A simulation, PC et t\xE9l\xE9phone). Rien de personnel n'est gard\xE9 : seulement le mois, les cumuls (brut, net imposable, pr\xE9l\xE8vement) et les allocations retenues. reconnaitre : texte obligatoire ; debut_non_imposable : la zone des \xE9l\xE9ments non imposables commence apr\xE8s la premi\xE8re ligne commen\xE7ant par l'un de ces textes (par ordre de priorit\xE9) ; fin_non_imposable : elle s'arr\xEAte \xE0 cette ligne ; allocations_frais : lignes de cette zone \xE0 ajouter au salaire si l'on d\xE9clare les frais r\xE9els (allocations pour frais d'emploi exon\xE9r\xE9es : nuit, repas, panier, d\xE9placement, d\xE9coucher). Textes compar\xE9s en majuscules sans accents.", "fiche_paie": { "reconnaitre": ["BULLETIN DE PAIE"], "debut_non_imposable": ["MONTANT NET SOCIAL", "SALAIRE BRUT"], "fin_non_imposable": ["NET A PAYER AVANT IMPOT"], "allocations_frais": ["ALLOC DE NUIT", "REPAS", "PANIER", "DEPLACEMENT", "DECOUCH"] } };
-window.VERSION_APPLI = "2.25.1";
+window.REGLES = { "_lisezmoi": "R\xE8gles communes au programme PC (planning_pdf.py) et \xE0 la version mobile (mobile/src). Modifier ici change les deux apr\xE8s \xAB python mobile/construire.py \xBB et une nouvelle fabrication de l'exe.", "codes_repos": ["RP", "RU", "RQ", "CA", "RN", "RM", "CET", "JF", "VT", "RS"], "fond_bloque": { "_lisezmoi": "Codes dont la couleur de fond est impos\xE9e (non modifiable dans l'\xE9diteur, et appliqu\xE9e m\xEAme s'ils sont absents de codes.txt) : la liste ci-dessous + tous les codes_repos + les codes qui correspondent au motif (F0, F1\u2026 F9).", "couleur": "orange", "codes": ["C", "AH", "RP", "RPP", "F", "FV"], "motif": "^F[0-9]$" }, "couleurs": { "bleu": [214, 230, 250], "vert": [215, 240, 215], "violet": [228, 215, 245], "orange": [255, 221, 186], "jaune": [255, 245, 180], "rose": [252, 220, 235], "rouge": [250, 205, 205], "turquoise": [205, 240, 238], "gris": [225, 225, 225], "beige": [245, 235, 215], "marron": [230, 210, 190], "blanc": [255, 255, 255], "noir": [45, 45, 45], "gris fonce": [100, 100, 100], "gris fonc\xE9": [100, 100, 100], "bleu fonce": [40, 70, 130], "bleu fonc\xE9": [40, 70, 130], "vert fonce": [40, 110, 60], "vert fonc\xE9": [40, 110, 60], "rouge fonce": [150, 40, 40], "rouge fonc\xE9": [150, 40, 40] }, "themes": { "base": { "fond": [255, 255, 255], "titre": [90, 90, 90], "annee": [60, 60, 60], "trait": [85, 85, 85], "grille": [190, 190, 190], "weekend": [252, 226, 226], "weekend_entete": [248, 208, 208], "entete": null, "entete_txt": [85, 85, 85], "entete_txt_we": [175, 75, 75], "hors_mois": null, "chiffre": [80, 80, 80], "chiffre_we": [175, 75, 75], "txt": [35, 35, 35], "txt_doux": [95, 95, 95], "txt_repos": [150, 150, 150], "gros": [140, 80, 25] }, "liste": { "Classique": {}, "Bleu moderne": { "titre": [31, 78, 121], "annee": [31, 78, 121], "trait": [31, 78, 121], "grille": [200, 212, 226], "weekend": [234, 241, 250], "weekend_entete": [21, 58, 95], "entete": [31, 78, 121], "entete_txt": [255, 255, 255], "entete_txt_we": [255, 210, 120], "hors_mois": [246, 248, 251], "chiffre": [31, 78, 121], "chiffre_we": [200, 110, 30], "gros": [31, 78, 121] }, "Minimal": { "titre": [40, 40, 40], "annee": [120, 120, 120], "trait": [40, 40, 40], "grille": [225, 225, 225], "weekend": [245, 245, 245], "weekend_entete": [255, 255, 255], "entete_txt": [120, 120, 120], "entete_txt_we": [120, 120, 120], "chiffre": [40, 40, 40], "chiffre_we": [40, 40, 40], "gros": [70, 70, 70] }, "Contraste (impression)": { "titre": [0, 0, 0], "annee": [0, 0, 0], "trait": [0, 0, 0], "grille": [60, 60, 60], "weekend": [255, 246, 190], "weekend_entete": [255, 230, 120], "entete_txt": [0, 0, 0], "entete_txt_we": [0, 0, 0], "chiffre": [0, 0, 0], "chiffre_we": [0, 0, 0], "txt": [0, 0, 0], "txt_doux": [40, 40, 40], "txt_repos": [90, 90, 90], "gros": [0, 0, 0] }, "Vert sauge": { "titre": [62, 99, 72], "annee": [62, 99, 72], "trait": [62, 99, 72], "grille": [200, 216, 204], "weekend": [232, 242, 234], "weekend_entete": [62, 99, 72], "entete": [94, 135, 104], "entete_txt": [255, 255, 255], "entete_txt_we": [255, 255, 255], "chiffre": [62, 99, 72], "chiffre_we": [160, 90, 60], "gros": [62, 99, 72] }, "S\xE9pia": { "fond": [253, 248, 238], "titre": [120, 84, 50], "annee": [120, 84, 50], "trait": [120, 84, 50], "grille": [222, 205, 180], "weekend": [246, 232, 212], "weekend_entete": [236, 214, 184], "entete_txt": [120, 84, 50], "entete_txt_we": [160, 70, 40], "hors_mois": [247, 240, 228], "chiffre": [110, 80, 50], "chiffre_we": [160, 70, 40], "txt": [60, 42, 25], "txt_doux": [115, 90, 65], "txt_repos": [165, 140, 115], "gros": [140, 70, 30] }, "Sombre": { "fond": [32, 34, 38], "titre": [200, 205, 212], "annee": [170, 175, 185], "trait": [150, 155, 165], "grille": [70, 74, 82], "weekend": [58, 40, 44], "weekend_entete": [78, 48, 54], "entete": [45, 48, 54], "entete_txt": [220, 222, 228], "entete_txt_we": [240, 150, 150], "hors_mois": [26, 27, 30], "chiffre": [215, 218, 224], "chiffre_we": [240, 150, 150], "txt": [235, 236, 240], "txt_doux": [180, 184, 190], "txt_repos": [130, 134, 140], "gros": [255, 190, 110] } } }, "_lisezmoi_mail": "Bo\xEEtes mail propos\xE9es dans les r\xE9glages \xAB Commandes par mail \xBB (PC et Android) : choisir le fournisseur remplit le serveur IMAP (SSL) ; il est aussi reconnu d'apr\xE8s le domaine de l'adresse. Aide affich\xE9e sous la liste.", "fournisseurs_mail": [{ "id": "free", "nom": "Free", "serveur": "imap.free.fr", "port": 993, "smtp": "smtp.free.fr", "port_smtp": 465, "domaines": ["free.fr", "freesbee.fr", "libertysurf.fr"], "aide": "Adresse compl\xE8te et mot de passe habituel de la bo\xEEte Free." }, { "id": "orange", "nom": "Orange / Wanadoo", "serveur": "imap.orange.fr", "port": 993, "smtp": "smtp.orange.fr", "port_smtp": 465, "domaines": ["orange.fr", "wanadoo.fr"], "aide": "Mot de passe de la bo\xEEte Orange. Si la connexion est refus\xE9e : dans l'Espace client Orange, autorisez l'acc\xE8s des logiciels de messagerie (IMAP) ou cr\xE9ez le mot de passe d\xE9di\xE9 qu'il propose." }, { "id": "sfr", "nom": "SFR / Neuf", "serveur": "imap.sfr.fr", "port": 993, "smtp": "smtp.sfr.fr", "port_smtp": 465, "domaines": ["sfr.fr", "neuf.fr", "cegetel.net", "club-internet.fr"], "aide": "Adresse compl\xE8te et mot de passe habituel de la bo\xEEte SFR." }, { "id": "bbox", "nom": "Bouygues Telecom (Bbox)", "serveur": "imap.bbox.fr", "port": 993, "smtp": "smtp.bbox.fr", "port_smtp": 465, "domaines": ["bbox.fr"], "aide": "Adresse compl\xE8te et mot de passe habituel de la bo\xEEte Bbox." }, { "id": "laposte", "nom": "La Poste (laposte.net)", "serveur": "imap.laposte.net", "port": 993, "smtp": "smtp.laposte.net", "port_smtp": 465, "domaines": ["laposte.net"], "aide": "Adresse compl\xE8te et mot de passe habituel. Si la connexion est refus\xE9e : dans les r\xE9glages de laposte.net, autorisez l'acc\xE8s par un logiciel de messagerie." }, { "id": "gmail", "nom": "Gmail", "serveur": "imap.gmail.com", "port": 993, "smtp": "smtp.gmail.com", "port_smtp": 465, "domaines": ["gmail.com", "googlemail.com"], "aide": "Mot de passe d'application obligatoire (le mot de passe Google habituel est refus\xE9) : Compte Google \u203A S\xE9curit\xE9 \u203A Validation en deux \xE9tapes (\xE0 activer) \u203A Mots de passe des applications." }, { "id": "yahoo", "nom": "Yahoo", "serveur": "imap.mail.yahoo.com", "port": 993, "smtp": "smtp.mail.yahoo.com", "port_smtp": 465, "domaines": ["yahoo.fr", "yahoo.com", "ymail.com", "rocketmail.com"], "aide": "Mot de passe d'application obligatoire : Compte Yahoo \u203A S\xE9curit\xE9 du compte \u203A G\xE9n\xE9rer un mot de passe d'application." }, { "id": "icloud", "nom": "iCloud (Apple)", "serveur": "imap.mail.me.com", "port": 993, "smtp": "smtp.mail.me.com", "port_smtp": 587, "domaines": ["icloud.com", "me.com", "mac.com"], "aide": "Mot de passe d'application obligatoire : account.apple.com \u203A Connexion et s\xE9curit\xE9 \u203A Mots de passe pour app." }, { "id": "gmx", "nom": "GMX", "serveur": "imap.gmx.net", "port": 993, "smtp": "mail.gmx.net", "port_smtp": 587, "domaines": ["gmx.fr", "gmx.com", "gmx.net", "gmx.de"], "aide": "Mot de passe habituel. Activez d'abord l'acc\xE8s POP3/IMAP dans les param\xE8tres de la bo\xEEte GMX." }, { "id": "infomaniak", "nom": "Infomaniak (ik.me)", "serveur": "mail.infomaniak.com", "port": 993, "smtp": "mail.infomaniak.com", "port_smtp": 465, "domaines": ["ik.me", "etik.com", "ikmail.com"], "aide": "Cr\xE9ez un mot de passe d'appareil dans les r\xE9glages de l'adresse (Infomaniak Mail) et utilisez-le ici." }, { "id": "autre", "nom": "Autre fournisseur", "serveur": "", "port": 993, "smtp": "", "port_smtp": 465, "domaines": [], "aide": "Indiquez le serveur IMAP de votre fournisseur (connexion s\xE9curis\xE9e SSL, port 993 en g\xE9n\xE9ral) et, pour envoyer les confirmations, son serveur SMTP (port 465 en SSL, ou 587 avec STARTTLS) : ils figurent dans son aide \xAB configurer un logiciel de messagerie \xBB." }], "mail_non_pris_en_charge": { "domaines": ["outlook.fr", "outlook.com", "hotmail.fr", "hotmail.com", "live.fr", "live.com", "msn.com", "proton.me", "protonmail.com", "pm.me"], "message": "Cette bo\xEEte ne peut pas \xEAtre relev\xE9e : Microsoft (Outlook, Hotmail, Live) exige une connexion \xAB Se connecter avec Microsoft \xBB et Proton Mail n'a pas d'acc\xE8s IMAP direct. Faites suivre automatiquement les commandes vers une autre bo\xEEte (Free, Orange, Gmail\u2026) et indiquez celle-ci." }, "_lisezmoi_contrairement": "Bulletin \xAB Contrairement \xBB (reconnu \xE0 son nom de fichier) : ses jours modifi\xE9s ont le num\xE9ro en violet (couleur_modifie : clair = sur une case claire, sombre = sur une case fonc\xE9e), et un avis jaune \xE9crit en rouge reste affich\xE9 jusqu'\xE0 \xAB Valider \xBB.", "contrairement": { "mot": "contrairement", "couleur_modifie": { "clair": [123, 31, 162], "sombre": [225, 180, 255] }, "avis_fond": [255, 245, 157], "avis_texte": [198, 40, 40] }, "_lisezmoi_confirmation": "Message de confirmation de r\xE9ception envoy\xE9 \xE0 l'exp\xE9diteur d'une commande (bouton \xAB Confirmer la r\xE9ception \xBB). Valeurs par d\xE9faut, modifiables dans les r\xE9glages. Champs remplac\xE9s : {type} (commande / contrairement), {debut}, {fin}, {edition}, {agent}, {fichier}.", "confirmation": { "sujet": "Bien re\xE7u : {type} du {debut} au {fin}", "corps": "Bonjour,\n\nJe vous confirme la bonne r\xE9ception de la {type} du {debut} au {fin} (\xE9dition du {edition}).\n\nCordialement,\n{agent}" }, "_lisezmoi_fiscal": "Simulation frais r\xE9els / abattement de 10 % (section Imp\xF4ts, PC et t\xE9l\xE9phone). Param\xE8tres officiels les plus r\xE9cents (d\xE9claration 2026 sur les revenus 2025) : \xE0 mettre \xE0 jour chaque ann\xE9e. bareme_ir : [plafond de la tranche par part (null = au-del\xE0), taux] ; bareme_km : par puissance (CV, 7 = 7 CV et plus), [jusqu'\xE0 d km (null = au-del\xE0), coefficient, montant fixe] ; voiture \xE9lectrique : major\xE9e de 20 %.", "fiscal": { "revenus": 2025, "abattement": { "taux": 0.1, "minimum": 509, "maximum": 14555 }, "repas_domicile": 5.45, "distance_max_aller": 40, "bareme_ir": [[11600, 0], [29579, 0.11], [84577, 0.3], [181917, 0.41], [null, 0.45]], "bareme_km": { "3": [[5e3, 0.529, 0], [2e4, 0.316, 1065], [null, 0.37, 0]], "4": [[5e3, 0.606, 0], [2e4, 0.34, 1330], [null, 0.407, 0]], "5": [[5e3, 0.636, 0], [2e4, 0.357, 1395], [null, 0.427, 0]], "6": [[5e3, 0.665, 0], [2e4, 0.374, 1457], [null, 0.447, 0]], "7": [[5e3, 0.697, 0], [2e4, 0.394, 1515], [null, 0.47, 0]] }, "majoration_electrique": 0.2 }, "_lisezmoi_fiche_paie": "Lecture d'une fiche de paie PDF (Imp\xF4ts \u203A simulation, PC et t\xE9l\xE9phone). Rien de personnel n'est gard\xE9 : seulement le mois, les cumuls (brut, net imposable, pr\xE9l\xE8vement) et les allocations retenues. reconnaitre : texte obligatoire ; debut_non_imposable : la zone des \xE9l\xE9ments non imposables commence apr\xE8s la premi\xE8re ligne commen\xE7ant par l'un de ces textes (par ordre de priorit\xE9) ; fin_non_imposable : elle s'arr\xEAte \xE0 cette ligne ; allocations_frais : lignes de cette zone \xE0 ajouter au salaire si l'on d\xE9clare les frais r\xE9els (allocations pour frais d'emploi exon\xE9r\xE9es : nuit, repas, panier, d\xE9placement, d\xE9coucher). Textes compar\xE9s en majuscules sans accents.", "fiche_paie": { "reconnaitre": ["BULLETIN DE PAIE"], "debut_non_imposable": ["MONTANT NET SOCIAL", "SALAIRE BRUT"], "fin_non_imposable": ["NET A PAYER AVANT IMPOT"], "allocations_frais": ["ALLOC DE NUIT", "REPAS", "PANIER", "DEPLACEMENT", "DECOUCH"] }, "_lisezmoi_releve_deplacements": "Relev\xE9 de d\xE9placements (PC et t\xE9l\xE9phone) : page HTML du mois avec un favori qui remplit les fiches du site des relev\xE9s, une par clic, sans jamais envoyer le relev\xE9. ids : identifiants des champs du site (relev\xE9s le 31/12/2026, \xE0 corriger ici si le site change) ; libelles : noms affich\xE9s quand un champ manque ; modes, puissances, motifs : valeurs des listes du site.", "releve_deplacements": { "ids": { "table": "table1", "enregistrer": "ValiderFormulaire0", "nouveau": "Nouveau d\xE9placement", "lieuDepart": "MainContent.TrajetAllerLieuDeDepart0", "deptDepart": "MainContent.TrajetAllerDepartement0", "dateDepartAller": "MainContent.TrajetAllerDateDeDepart0", "heureDepartAller": "MainContent.TrajetAllerHeureDeDepart0", "dateArriveeAller": "MainContent.TrajetAllerDateDArrivee0", "heureArriveeAller": "MainContent.TrajetAllerHeureDArrivee0", "modeAller": "MainContent.TrajetAllerModeTransport10", "lieu": "MainContent.LieuDeplacement0", "dept": "MainContent.Departement0", "motif": "MainContent.MotifDeplacement0", "precision": "MainContent.PrecisionDeplacement0", "dateDepartRetour": "MainContent.TrajetRetourDateDeDepart0", "heureDepartRetour": "MainContent.TrajetRetourHeureDeDepart0", "dateArriveeRetour": "MainContent.TrajetRetourDateDArrivee0", "heureArriveeRetour": "MainContent.TrajetRetourHeureDArrivee0", "lieuArrivee": "MainContent.TrajetRetourLieuDArrivee0", "deptArrivee": "MainContent.TrajetRetourDepartement0", "modeRetour": "MainContent.TrajetRetourModeTransport10", "km": "MainContent.NbKmVehiculePersonnelTexte0", "cv": "MainContent.PuissanceChoisie0", "justifNon": "JoindreJustificatif-0-Non", "installNon": "MainContent.UtilisationDesInstallationsSncfFaux0", "finDeMois": "MainContent.EstEnCoursEnFinDeMois0" }, "libelles": { "lieuDepart": "Ville de d\xE9part", "deptDepart": "D\xE9partement de d\xE9part", "dateDepartAller": "Aller : d\xE9part le", "heureDepartAller": "Aller : heure de d\xE9part", "dateArriveeAller": "Aller : arriv\xE9e le", "heureArriveeAller": "Aller : heure d'arriv\xE9e", "modeAller": "Aller : mode de transport", "lieu": "Ville de d\xE9placement", "dept": "D\xE9partement du d\xE9placement", "motif": "Motif", "precision": "Pr\xE9cision", "dateDepartRetour": "Retour : d\xE9part le", "heureDepartRetour": "Retour : heure de d\xE9part", "dateArriveeRetour": "Retour : arriv\xE9e le", "heureArriveeRetour": "Retour : heure d'arriv\xE9e", "lieuArrivee": "Ville d'arriv\xE9e", "deptArrivee": "D\xE9partement d'arriv\xE9e", "modeRetour": "Retour : mode de transport", "km": "Kilom\xE8tres aller/retour", "cv": "Type de v\xE9hicule", "justifNon": "Justificatif : Non", "installNon": "Installation SNCF : Non", "finDeMois": "D\xE9placement en cours en fin de mois" }, "modes": [["5", "Automobile"], ["1", "Train"], ["8", "Voiture de service"], ["9", "Tram, M\xE9tro, Bus, Rer"], ["4", "Motocycle"], ["3", "V\xE9lomoteur ou Scooter"]], "puissances": [["1", "Automobile - 3 \xE0 5 CV"], ["3", "Automobile - 6 CV et plus"], ["4", "V\xE9hicule 2 roues"]], "motifs": [["TENUE_DE_POSTE", "Tenue de poste"], ["FORMATION", "Formation"], ["REUNION", "R\xE9union"], ["VISITE_TERRAIN", "Visite terrain"], ["ACCOMPAGNEMENT", "Accompagnement"], ["AUTRE", "Autre"]] } };
+window.VERSION_APPLI = "2.26.0";
+window.RELEVE_SCRIPT = 'function (R) {\n  /* Remplissage du relev\xE9 de d\xE9placements : une fiche par clic, jamais d\'envoi pour validation.\n     R = {mois, total, ids, noms, l: [{d, r, v: {cle: valeur}, x: [cases], o: [boutons radio]}]}\n     Script commun PC / t\xE9l\xE9phone (planning_pdf.py page_releve, modele.js pageReleve). Pas de commentaire \xAB // \xBB. */\n  var I = R.ids, doc = document, J = window.jQuery;\n  function el(id) { return doc.getElementById(id); }\n  function txt(e) { return (e && (e.innerText || e.textContent) || "").replace(/\\s+/g, " ").trim(); }\n  function visible(e) { return !!(e && (e.offsetWidth || e.offsetHeight || (e.getClientRects && e.getClientRects().length))); }\n  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }\n  function boite(html, boutons) {\n    var v = el("__releve_pc"); if (v) v.parentNode.removeChild(v);\n    var z = doc.createElement("div"); z.id = "__releve_pc";\n    z.style.cssText = "position:fixed;z-index:2147483647;top:16px;right:16px;width:430px;max-width:92vw;max-height:80vh;overflow:auto;background:#fff;color:#111;border:2px solid #1c4f8f;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.35);font:14px Arial,sans-serif;padding:14px;line-height:1.4";\n    z.innerHTML = html + \'<div class="__b" style="margin-top:10px;text-align:right"></div>\';\n    var b = z.querySelector(".__b");\n    (boutons || [["Fermer"]]).forEach(function (x) {\n      var k = doc.createElement("button"); k.type = "button"; k.textContent = x[0];\n      k.style.cssText = "padding:6px 12px;margin-left:6px;cursor:pointer" + (x[2] ? ";font-weight:bold" : "");\n      k.onclick = function () { if (x[1]) x[1](); else z.parentNode.removeChild(z); };\n      b.appendChild(k);\n    });\n    doc.body.appendChild(z);\n    return z;\n  }\n  function fermer() { var v = el("__releve_pc"); if (v) v.parentNode.removeChild(v); }\n  var tab = el(I.table), btn = el(I.enregistrer);\n  if (!tab) {\n    boite("<b>Relev\xE9 de " + esc(R.mois) + "</b><p>Ouvrez d\'abord sur le site le relev\xE9 de " + esc(R.mois) + " (page \xAB Vos d\xE9placements de " + esc(R.mois) + " \xBB), puis cliquez \xE0 nouveau sur le favori.</p>");\n    return;\n  }\n  if (txt(doc.body).toLowerCase().indexOf(("vos d\xE9placements de " + R.mois).toLowerCase()) < 0) {\n    boite("<b>Ce n\'est pas le relev\xE9 de " + esc(R.mois) + "</b><p>Ce favori sert au relev\xE9 de " + esc(R.mois) + ". Ouvrez ce relev\xE9 sur le site, ou pr\xE9parez la page du bon mois dans l\'application.</p>");\n    return;\n  }\n  var deja = {}, i, m;\n  for (i = 1; i < tab.rows.length; i++) { m = txt(tab.rows[i]).match(/\\d\\d\\/\\d\\d\\/\\d{4}/); if (m) deja[m[0]] = 1; }\n  var reste = [];\n  for (i = 0; i < R.l.length; i++) if (!deja[R.l[i].d]) reste.push(R.l[i]);\n  if (!reste.length) {\n    boite("<b>Les " + R.l.length + " d\xE9placements de " + esc(R.mois) + " sont saisis.</b><p>V\xE9rifiez la liste. L\'envoi reste \xE0 faire par vous : cochez \xAB Je confirme l\'exactitude des informations\u2026 \xBB puis cliquez sur \xAB Envoyer pour validation \xBB.</p>");\n    return;\n  }\n  var L = reste[0], num = 0;\n  for (i = 0; i < R.l.length; i++) if (R.l[i] === L) num = i + 1;\n  function evt(e, n) { var v; try { v = new Event(n, { bubbles: true }); } catch (x) { v = doc.createEvent("HTMLEvents"); v.initEvent(n, true, true); } e.dispatchEvent(v); }\n  var manque = [];\n  function nom(k) { return (R.noms && R.noms[k]) || k; }\n  function poser(k, v) {\n    var e = el(I[k]);\n    if (!e) { manque.push(nom(k)); return; }\n    if (e.tagName === "SELECT") {\n      e.value = v;\n      if (e.value !== String(v)) { manque.push(nom(k)); return; }\n    } else {\n      try { e.focus(); } catch (x) {}\n      e.value = v;\n      evt(e, "input"); evt(e, "keyup");\n    }\n    evt(e, "change");\n    if (J) { try { J(e).val(v).trigger("change"); } catch (x) {} }\n    evt(e, "blur");\n  }\n  function cocher(k) { var e = el(I[k]); if (!e) { manque.push(nom(k)); return; } if (!e.checked) e.click(); }\n  function verifier() {\n    var k, e, faux = [];\n    for (k in L.v) if (L.v.hasOwnProperty(k)) { e = el(I[k]); if (e && String(e.value) !== String(L.v[k]) && manque.indexOf(nom(k)) < 0) faux.push(nom(k)); }\n    return faux;\n  }\n  function remplir() {\n    var k, ordre = ["modeAller", "modeRetour", "cv", "motif"];\n    for (i = 0; i < (L.x || []).length; i++) cocher(L.x[i]);\n    for (i = 0; i < ordre.length; i++) if (L.v.hasOwnProperty(ordre[i])) poser(ordre[i], L.v[ordre[i]]);\n    setTimeout(function () {\n      for (k in L.v) if (L.v.hasOwnProperty(k) && ordre.indexOf(k) < 0) poser(k, L.v[k]);\n      for (i = 0; i < (L.o || []).length; i++) cocher(L.o[i]);\n      setTimeout(fin, 400);\n    }, 300);\n  }\n  function fin() {\n    var faux = verifier(), pb = manque.concat(faux), auto = false;\n    try { auto = localStorage.getItem("releve_pc_auto") === "1"; } catch (x) {}\n    var html = "<b>D\xE9placement " + num + " sur " + R.l.length + " rempli</b><p style=\\"margin:6px 0\\">" + esc(L.r) + "</p>" +\n      (pb.length ? "<p style=\\"color:#b3261e;margin:6px 0\\"><b>\xC0 compl\xE9ter ou corriger \xE0 la main :</b> " + esc(pb.join(", ")) + "</p>" : "") +\n      "<p style=\\"margin:6px 0\\">V\xE9rifiez la fiche, puis enregistrez. Apr\xE8s l\'enregistrement, cliquez \xE0 nouveau sur le favori pour le d\xE9placement suivant (" + (reste.length - 1) + " restant" + (reste.length > 2 ? "s" : "") + ").</p>" +\n      "<label style=\\"display:block;margin-top:6px\\"><input type=\\"checkbox\\" class=\\"__a\\"" + (auto ? " checked" : "") + "> Enregistrer tout seul les prochaines fois (apr\xE8s 3 secondes)</label>";\n    var minuteur = null;\n    var z = boite(html, [["Fermer", function () { if (minuteur) clearInterval(minuteur); fermer(); }], ["Enregistrer ce d\xE9placement", enregistrer, 1]]);\n    z.querySelector(".__a").onchange = function () { try { localStorage.setItem("releve_pc_auto", this.checked ? "1" : "0"); } catch (x) {} };\n    function enregistrer() {\n      if (minuteur) clearInterval(minuteur);\n      var b = el(I.enregistrer);\n      if (!b) { boite("<b>Bouton \xAB Enregistrer \xBB introuvable</b><p>Enregistrez la fiche \xE0 la main.</p>"); return; }\n      fermer(); b.click();\n    }\n    if (auto && !pb.length) {\n      var n = 3, p = doc.createElement("p"); p.style.cssText = "margin:6px 0;font-weight:bold"; z.insertBefore(p, z.querySelector(".__b"));\n      p.textContent = "Enregistrement dans " + n + " s\u2026";\n      minuteur = setInterval(function () { n--; if (n <= 0) { enregistrer(); } else p.textContent = "Enregistrement dans " + n + " s\u2026"; }, 1000);\n    }\n  }\n  var premier = el(I.lieuDepart);\n  if (visible(premier)) { remplir(); return; }\n  var cible = null, cand = doc.querySelectorAll("a,button,input[type=button],span,div,td");\n  for (i = 0; i < cand.length; i++) { if (txt(cand[i]) === I.nouveau || cand[i].value === I.nouveau) { cible = cand[i]; break; } }\n  if (!cible) { boite("<b>\xAB " + esc(I.nouveau) + " \xBB introuvable</b><p>Cliquez vous-m\xEAme sur \xAB " + esc(I.nouveau) + " \xBB, puis \xE0 nouveau sur le favori.</p>"); return; }\n  cible.click();\n  var essais = 0, attente = setInterval(function () {\n    premier = el(I.lieuDepart);\n    if (visible(premier)) { clearInterval(attente); remplir(); }\n    else if (++essais > 40) { clearInterval(attente); boite("<b>La fiche ne s\'est pas ouverte</b><p>Si la page s\'est recharg\xE9e, cliquez \xE0 nouveau sur le favori.</p>"); }\n  }, 150);\n}\n';
 (function() {
   "use strict";
   if (!Promise.withResolvers) Promise.withResolvers = function() {
@@ -2037,6 +2079,105 @@ window.VERSION_APPLI = "2.25.1";
       nonClasses: (parLieu[normTxt(NON_CLASSE)] || { jours: 0 }).jours
     };
   }
+  const RELEVE = REGLES.releve_deplacements || { ids: {}, libelles: {} };
+  const cleLieuDep = (sv) => normTxt(sv.intitule) || String(sv.code || "").toUpperCase();
+  const hm2 = (m) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+  const frDate = (d) => "".concat(d.slice(8, 10), "/").concat(d.slice(5, 7), "/").concat(d.slice(0, 4));
+  const minutesPs = (sv) => {
+    const m = /\bPS\s+(\d{1,2}):(\d{2})/.exec(sv.horaires || "");
+    return +m[1] * 60 + +m[2];
+  };
+  function deplacementsMois(jours, annee, mois, reg, greves, choix) {
+    reg = reg || {};
+    const lieux = reg.lieux || {}, forces = reg.jours || {}, gr = new Set(greves || []), cle = iso(annee, mois, 1).slice(0, 7), res = [];
+    for (const d of Object.keys(jours).filter((x) => x.startsWith(cle)).sort()) {
+      if (gr.has(d)) continue;
+      const svs = (jours[d] || []).filter((sv2) => serviceCompte(sv2, choix) && dureeService(sv2) !== null);
+      if (!svs.length) continue;
+      let debut = null, fin = 0, prec = 0;
+      for (const sv2 of svs) {
+        let ps = minutesPs(sv2);
+        while (debut !== null && ps < prec) ps += 1440;
+        if (debut === null) debut = ps;
+        prec = ps;
+        fin = Math.max(fin, ps + dureeService(sv2));
+      }
+      const sv = svs[0], k = cleLieuDep(sv), L = lieux[k] || {};
+      const defaut = titre(sv.intitule) || nomAffiche(sv);
+      res.push({
+        date: d,
+        debut,
+        fin,
+        code: nomAffiche(sv),
+        intitule: String(sv.intitule || "").trim(),
+        cle: k,
+        ville: L.ville || defaut,
+        villeDefaut: !L.ville,
+        dept: String(L.dept || ""),
+        km: +L.km || 0,
+        min: +L.min || 0,
+        coche: Object.prototype.hasOwnProperty.call(forces, d) ? !!forces[d] : !!L.dep
+      });
+    }
+    return res;
+  }
+  function lieuxDeplacements(lignes) {
+    const vus = {};
+    for (const l of lignes) (vus[l.cle] || (vus[l.cle] = { cle: l.cle, nom: l.intitule || l.code, ville: l.ville, villeDefaut: l.villeDefaut, dept: l.dept, km: l.km, min: l.min, jours: 0, coches: 0 })).jours++;
+    for (const l of lignes) if (l.coche) vus[l.cle].coches++;
+    return Object.values(vus).sort((a, b) => b.jours - a.jours || (a.nom < b.nom ? -1 : a.nom > b.nom ? 1 : 0));
+  }
+  function donneesReleve(lignes, reg) {
+    reg = reg || {};
+    const mode = String(reg.mode || "5"), cv = String(reg.cv || "1"), motif = String(reg.motif || "TENUE_DE_POSTE");
+    const dom = String(reg.domicile || "").trim(), ddom = String(reg.dept || "").trim(), res = [], manques = [];
+    if (!dom) manques.push("ville de domicile");
+    if (!ddom) manques.push("d\xE9partement du domicile");
+    const moment = (d, m) => [frDate(decaler(d, Math.floor(m / 1440))), hm2((m % 1440 + 1440) % 1440)];
+    for (const l of lignes.filter((x) => x.coche)) {
+      const da = moment(l.date, l.debut - l.min), aa = moment(l.date, l.debut), dr = moment(l.date, l.fin), ar = moment(l.date, l.fin + l.min);
+      const v = {
+        lieuDepart: dom,
+        deptDepart: ddom,
+        dateDepartAller: da[0],
+        heureDepartAller: da[1],
+        dateArriveeAller: aa[0],
+        heureArriveeAller: aa[1],
+        modeAller: mode,
+        lieu: l.ville,
+        dept: l.dept,
+        motif,
+        precision: reg.precision === "vide" ? "" : l.intitule || l.code,
+        dateDepartRetour: dr[0],
+        heureDepartRetour: dr[1],
+        dateArriveeRetour: ar[0],
+        heureArriveeRetour: ar[1],
+        lieuArrivee: dom,
+        deptArrivee: ddom,
+        modeRetour: mode
+      };
+      if (mode === "5") {
+        v.km = String(Math.round(l.km * 2));
+        v.cv = cv;
+      }
+      const x = ar[0].slice(3) !== frDate(l.date).slice(3) ? ["finDeMois"] : [];
+      const pb = [];
+      if (!l.dept) pb.push("d\xE9partement de " + l.ville);
+      if (mode === "5" && !l.km) pb.push("km de " + l.ville);
+      for (const q of pb) if (!manques.includes(q)) manques.push(q);
+      res.push({ d: da[0], r: "".concat(frDate(l.date), " \xB7 ").concat(aa[1], "\u2013").concat(dr[1], " \xB7 ").concat(l.ville) + (mode === "5" ? " \xB7 ".concat(v.km, " km A/R") : ""), v, x, o: ["justifNon", "installNon"] });
+    }
+    return { lignes: res, manques };
+  }
+  const echHtml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  const scriptCompact = (t) => String(t).split("\n").map((x) => x.trim()).filter(Boolean).join("\n");
+  function pageReleve(don, annee, mois, script, version) {
+    const libMois = "".concat(MOIS_LONG[mois - 1], " ").concat(annee);
+    const donnees = { mois: libMois, ids: RELEVE.ids, noms: RELEVE.libelles, l: don.lignes };
+    const fav = "javascript:" + encodeURIComponent("(" + scriptCompact(script) + ")(" + JSON.stringify(donnees) + ")");
+    const lignes = don.lignes.map((l, i) => "<tr><td>".concat(i + 1, "</td><td>").concat(echHtml(l.v.dateDepartAller), " ").concat(echHtml(l.v.heureDepartAller), "</td><td>").concat(echHtml(l.v.lieu), "</td><td>").concat(echHtml(l.v.heureArriveeAller), "\u2013").concat(echHtml(l.v.heureDepartRetour), "</td><td>").concat(echHtml(l.v.dateArriveeRetour), " ").concat(echHtml(l.v.heureArriveeRetour), "</td><td>").concat(echHtml(l.v.km || ""), "</td></tr>")).join("\n");
+    return '<!DOCTYPE html>\n<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n<title>Relev\xE9 de d\xE9placements \u2014 '.concat(echHtml(libMois), "</title>\n<style>\nbody{font:16px/1.5 Arial,sans-serif;max-width:820px;margin:28px auto;padding:0 18px;color:#17202c}\nh1{color:#1c4f8f;font-size:24px;margin-bottom:4px} h2{font-size:18px;color:#1c4f8f;margin-top:26px}\n.fav{display:inline-block;background:#1c4f8f;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold;font-size:17px;cursor:grab}\n.note{background:#eef3fa;border-left:4px solid #1c4f8f;padding:10px 14px;border-radius:4px}\n.alerte{background:#fdecea;border-left:4px solid #b3261e;padding:10px 14px;border-radius:4px}\ntable{border-collapse:collapse;width:100%;font-size:14px} th,td{border-bottom:1px solid #dde3ea;padding:6px 8px;text-align:left} th{background:#e8eff8}\ntextarea{width:100%;height:80px;font:11px monospace} ol li{margin:5px 0} .discret{color:#5b6573;font-size:13px}\n</style></head><body>\n<h1>Relev\xE9 de d\xE9placements \u2014 ").concat(echHtml(libMois), '</h1>\n<p class="discret">Pr\xE9par\xE9 par Planning Commandes ').concat(echHtml(version || ""), " \xE0 partir des commandes : ").concat(don.lignes.length, " d\xE9placement").concat(don.lignes.length > 1 ? "s" : "", ".</p>\n").concat(don.manques.length ? "<p class=\"alerte\"><b>\xC0 compl\xE9ter dans l'application avant d'utiliser le favori :</b> ".concat(echHtml(don.manques.join(", ")), ".</p>") : "", '\n<h2>1. Mettre le favori dans la barre de favoris</h2>\n<p><a class="fav" href="').concat(echHtml(fav), '">Relev\xE9 ').concat(echHtml(libMois), '</a></p>\n<ol><li>Affichez la barre de favoris (<b>Ctrl + Maj + B</b>).</li><li><b>Glissez</b> le bouton bleu dans la barre de favoris (remplacez celui du mois pr\xE9c\xE9dent).</li></ol>\n<p class="note">Si le glisser-d\xE9poser ne marche pas : clic droit sur la barre de favoris \u203A <b>Ajouter un favori</b>, nommez-le \xAB Relev\xE9 ').concat(echHtml(libMois), ' \xBB et collez dans l\'adresse tout le texte ci-dessous.</p>\n<textarea readonly onclick="this.select()">').concat(echHtml(fav), "</textarea>\n<h2>2. Remplir le relev\xE9 sur le site</h2>\n<ol><li>Sur le site des relev\xE9s, ouvrez (ou cr\xE9ez) le relev\xE9 de <b>").concat(echHtml(libMois), "</b>.</li>\n<li>Cliquez sur le favori : il ouvre \xAB Nouveau d\xE9placement \xBB et remplit la fiche du premier d\xE9placement pas encore saisi.</li>\n<li>V\xE9rifiez la fiche, puis <b>Enregistrer</b> (bouton de la fen\xEAtre du favori). Recliquez sur le favori pour le suivant. Les d\xE9placements d\xE9j\xE0 pr\xE9sents dans la liste sont saut\xE9s.</li>\n<li>Option : cochez \xAB Enregistrer tout seul \xBB pour que les fiches suivantes s'enregistrent apr\xE8s 3 secondes.</li>\n<li>\xC0 la fin, <b>l'envoi reste \xE0 faire par vous</b> : cochez \xAB Je confirme l'exactitude\u2026 \xBB puis \xAB Envoyer pour validation \xBB. Le favori ne le fait jamais.</li></ol>\n<h2>D\xE9placements pr\xE9par\xE9s</h2>\n<table><tr><th>N\xB0</th><th>D\xE9part</th><th>Lieu</th><th>Service</th><th>Retour</th><th>Km A/R</th></tr>\n").concat(lignes, "\n</table>\n</body></html>\n");
+  }
   const JOURS_VERIFICATION = 365, MARGE_RECHERCHE = 60;
   function bornesVerification(jours, aujourdhuiIso) {
     const connus = Object.keys(jours).filter((d) => (jours[d] || []).length).sort();
@@ -2231,6 +2372,12 @@ window.VERSION_APPLI = "2.25.1";
     impotBareme,
     simulerFraisReels,
     rapportImpots,
+    deplacementsMois,
+    lieuxDeplacements,
+    donneesReleve,
+    pageReleve,
+    cleLieuDep,
+    RELEVE,
     lireFichePaie,
     fichePaieAGarder,
     resumePaies,
@@ -2752,6 +2899,7 @@ window.VERSION_APPLI = "2.25.1";
         dii: E.dii,
         impots: E.impots,
         stats: E.stats,
+        dep: E.dep,
         theme: E.theme,
         derniereCopie: E.derniereCopie,
         rappelReporte: E.rappelReporte,
@@ -5920,6 +6068,7 @@ window.VERSION_APPLI = "2.25.1";
     aide: "Aide au param\xE9trage",
     impots: "Imp\xF4ts : jours et kilom\xE8tres",
     stats: "Statistiques par lieu",
+    deplacements: "Relev\xE9 de d\xE9placements",
     apparence: "Apparence",
     codes: "Codes et couleurs",
     mail: "Commandes par mail",
@@ -5951,6 +6100,7 @@ window.VERSION_APPLI = "2.25.1";
     if (pageReglage === "aide") rendreAide();
     if (pageReglage === "impots") rendreImpots();
     if (pageReglage === "stats") rendreStats();
+    if (pageReglage === "deplacements") rendreDeplacements();
   }
   const anneeImpots = () => E.impots && E.impots.annee || (+M.aujourdhui().slice(5, 7) <= 5 ? +M.aujourdhui().slice(0, 4) - 1 : +M.aujourdhui().slice(0, 4));
   function recapImpots(annee) {
@@ -6110,6 +6260,14 @@ window.VERSION_APPLI = "2.25.1";
     const ville = Array.isArray(p.city) ? p.city[0] || "" : p.city || "", nom = p.toponym || (Array.isArray(p.name) ? p.name[0] || "" : "");
     return ville && !M.normTxt(nom).includes(M.normTxt(ville)) ? "".concat(nom, " (").concat(ville, ")") : nom;
   }
+  function deptLieu(f) {
+    const p = f && f.properties || {}, cp = String(Array.isArray(p.postcode) ? p.postcode[0] || "" : p.postcode || "");
+    return /^\d{5}$/.test(cp) ? cp.startsWith("97") ? cp.slice(0, 3) : cp.slice(0, 2) : "";
+  }
+  function villeLieu(f) {
+    const p = f && f.properties || {};
+    return String(Array.isArray(p.city) ? p.city[0] || "" : p.city || "");
+  }
   function calculerDistance(domicile, gare) {
     return __async(this, null, function* () {
       if (!domicile.trim() || !gare.trim()) throw new Error("indiquez votre domicile et votre gare d'attache");
@@ -6121,7 +6279,16 @@ window.VERSION_APPLI = "2.25.1";
       const a = d[0].geometry.coordinates, b = g.geometry.coordinates;
       const it = yield lireGeo("".concat(GEOPF, "/navigation/itineraire?resource=bdtopo-osrm&start=").concat(a[0], ",").concat(a[1], "&end=").concat(b[0], ",").concat(b[1], "&profile=car&optimization=shortest&distanceUnit=kilometer&timeUnit=minute&getSteps=false"));
       if (typeof it.distance !== "number") throw new Error("itin\xE9raire impossible \xE0 calculer");
-      return { km: Math.floor(it.distance * 10 + 0.5) / 10, minutes: Math.floor((it.duration || 0) + 0.5), depart: libelleLieu(d[0]), arrivee: libelleLieu(g) };
+      return {
+        km: Math.floor(it.distance * 10 + 0.5) / 10,
+        minutes: Math.floor((it.duration || 0) + 0.5),
+        depart: libelleLieu(d[0]),
+        arrivee: libelleLieu(g),
+        deptDepart: deptLieu(d[0]),
+        deptArrivee: deptLieu(g),
+        villeDepart: villeLieu(d[0]),
+        villeArrivee: villeLieu(g)
+      };
     });
   }
   function feuilleDistance() {
@@ -6575,6 +6742,175 @@ window.VERSION_APPLI = "2.25.1";
   $("#stats-prec").addEventListener("click", () => changerAnneeStats(-1));
   $("#stats-suiv").addEventListener("click", () => changerAnneeStats(1));
   $("#stats-copier").addEventListener("click", () => copierTexte(texteStats(calcStats(anneeStats()))));
+  const regDep = () => E.dep || {};
+  function moisDep() {
+    const m = regDep().mois;
+    if (/^\d{4}-\d{2}$/.test(m || "")) return [+m.slice(0, 4), +m.slice(5, 7)];
+    const d = /* @__PURE__ */ new Date();
+    d.setDate(1);
+    d.setMonth(d.getMonth() - 1);
+    return [d.getFullYear(), d.getMonth() + 1];
+  }
+  function majDep(f, rendre2 = true) {
+    const o = JSON.parse(JSON.stringify(regDep()));
+    f(o);
+    E.dep = o;
+    Stock.marquer([], true);
+    rendreDeplacements(!rendre2);
+  }
+  const lignesDep = () => {
+    const [a, m] = moisDep();
+    return M.deplacementsMois(E.pl.jours, a, m, regDep(), E.pl.greves, E.impots && E.impots.codes || {});
+  };
+  const JOURS_COURTS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
+  const hmDep = (m) => "".concat(String(Math.floor(m / 60) % 24).padStart(2, "0"), ":").concat(String(m % 60).padStart(2, "0"));
+  function remplirSelect(s, liste, val) {
+    s.replaceChildren(...liste.map(([v, t]) => el("option", { value: v, text: t })));
+    s.value = val;
+  }
+  function rendreDeplacements(partiel) {
+    const [a, m] = moisDep(), reg = regDep(), cle = M.iso(a, m, 1).slice(0, 7), L2 = lignesDep(), coches = L2.filter((x) => x.coche);
+    $("#dep-mois").textContent = "".concat(M.cap(M.MOIS_LONG[m - 1]), " ").concat(a);
+    $("#dep-total").textContent = "".concat(coches.length, " d\xE9placement").concat(coches.length > 1 ? "s" : "", " \xE0 d\xE9clarer");
+    const don = M.donneesReleve(L2, reg);
+    $("#dep-info").textContent = "".concat(L2.length, " jour").concat(L2.length > 1 ? "s" : "", " travaill\xE9").concat(L2.length > 1 ? "s" : "", " dans le mois") + (don.manques.length && coches.length ? " \xB7 \xE0 compl\xE9ter : ".concat(don.manques.join(", ")) : "");
+    $("#dep-info").className = don.manques.length && coches.length ? "ko" : "discret";
+    const dec = (reg.declares || {})[cle];
+    $("#dep-etat").textContent = dec ? "\u2713 Relev\xE9 d\xE9clar\xE9 le ".concat(M.dateFr(dec)) : "Pas encore d\xE9clar\xE9";
+    $("#dep-etat").className = dec ? "ok" : "discret";
+    $("#dep-declare").textContent = dec ? "Annuler \xAB d\xE9clar\xE9 \xBB" : "Marquer le mois comme d\xE9clar\xE9";
+    const uj = $("#dep-jours");
+    uj.replaceChildren();
+    if (!L2.length) uj.append(el("li", { class: "discret", text: "Aucun jour travaill\xE9 ce mois-ci." }));
+    for (const x of L2) {
+      const c = el("input", { type: "checkbox", "aria-label": "D\xE9clarer le " + x.date });
+      c.checked = x.coche;
+      c.addEventListener("change", () => majDep((o) => {
+        o.jours = o.jours || {};
+        o.jours[x.date] = c.checked;
+      }));
+      const j = (/* @__PURE__ */ new Date(x.date + "T12:00:00")).getDay();
+      uj.append(el("li", {}, el(
+        "label",
+        { class: "ligne-dep", style: "display:flex;gap:10px;align-items:center" },
+        c,
+        el(
+          "span",
+          {},
+          el("b", { text: "".concat(JOURS_COURTS[j], " ").concat(x.date.slice(8, 10), "/").concat(x.date.slice(5, 7)) }),
+          el("span", { text: "  ".concat(hmDep(x.debut), "\u2013").concat(hmDep(x.fin % 1440)).concat(x.fin >= 1440 ? " (+1 j)" : "") }),
+          el("br"),
+          el("span", { class: "discret", text: "".concat(x.code).concat(x.intitule && x.intitule !== x.code ? " \xB7 " + x.intitule : "", " \u2192 ").concat(x.ville) })
+        )
+      )));
+    }
+    if (partiel) return;
+    const ul = $("#dep-lieux");
+    ul.replaceChildren();
+    const lieux = M.lieuxDeplacements(L2);
+    if (!lieux.length) ul.append(el("li", { class: "discret", text: "Aucun lieu ce mois-ci." }));
+    for (const x of lieux) {
+      const r = (reg.lieux || {})[x.cle] || {};
+      const maj = (k, v) => majDep((o) => {
+        o.lieux = o.lieux || {};
+        o.lieux[x.cle] = __spreadProps(__spreadValues({}, o.lieux[x.cle] || {}), { [k]: v });
+        if (v === "" || v === null) delete o.lieux[x.cle][k];
+      }, k === "dep");
+      const dep = el("input", { type: "checkbox" });
+      dep.checked = !!r.dep;
+      dep.addEventListener("change", () => majDep((o) => {
+        o.lieux = o.lieux || {};
+        o.lieux[x.cle] = __spreadProps(__spreadValues({}, o.lieux[x.cle] || {}), { dep: dep.checked });
+        for (const l of L2) if (l.cle === x.cle && o.jours) delete o.jours[l.date];
+      }));
+      const champ = (k, ph, attrs = {}) => {
+        const i = el("input", __spreadValues({ type: "text", value: r[k] === void 0 ? "" : String(r[k]).replace(".", ","), placeholder: ph, autocomplete: "off" }, attrs));
+        i.addEventListener("change", () => {
+          let v = i.value.trim();
+          if (k === "km" || k === "min") v = v ? +v.replace(",", ".") || 0 : "";
+          maj(k, v);
+        });
+        return i;
+      };
+      const ville = champ("ville", x.ville, { "aria-label": "Ville" }), dpt = champ("dept", "D\xE9pt", { inputmode: "numeric", maxlength: "3", "aria-label": "D\xE9partement", style: "max-width:5em" });
+      const km = champ("km", "km", { inputmode: "decimal", "aria-label": "Km aller", style: "max-width:6em" }), mn = champ("min", "min", { inputmode: "numeric", "aria-label": "Minutes de trajet", style: "max-width:5em" });
+      const calc = el("button", { class: "btn", type: "button" }, "Calculer");
+      calc.addEventListener("click", () => __async(null, null, function* () {
+        const dom = (regDep().domicile || "").trim();
+        if (!dom) {
+          toast("Indiquez d'abord la ville de domicile (R\xE9glages du relev\xE9, plus bas).");
+          return;
+        }
+        calc.disabled = true;
+        calc.textContent = "Calcul\u2026";
+        try {
+          const t = yield calculerDistance(dom, ville.value.trim() || x.ville);
+          majDep((o) => {
+            o.lieux = o.lieux || {};
+            const e = __spreadProps(__spreadValues({}, o.lieux[x.cle] || {}), { km: t.km, min: t.minutes });
+            if (t.deptArrivee && !e.dept) e.dept = t.deptArrivee;
+            if (!e.ville && t.villeArrivee) e.ville = M.cap(t.villeArrivee.toLowerCase());
+            o.lieux[x.cle] = e;
+            if (t.deptDepart && !o.dept) o.dept = t.deptDepart;
+          });
+          toast("".concat(t.depart, " \u2192 ").concat(t.arrivee, " : ").concat(String(t.km).replace(".", ","), " km, ").concat(t.minutes, " min (un aller). V\xE9rifiez les lieux trouv\xE9s."));
+        } catch (e) {
+          toast("Calcul impossible : " + (e && e.message ? e.message : e));
+          calc.disabled = false;
+          calc.textContent = "Calculer";
+        }
+      }));
+      ul.append(el(
+        "li",
+        {},
+        el(
+          "div",
+          { class: "tete-code", style: "display:flex;justify-content:space-between;gap:8px;align-items:center" },
+          el("span", {}, el("b", { text: x.nom }), el("span", { class: "discret", text: "  ".concat(x.jours, " j") })),
+          el("label", { style: "display:flex;gap:6px;align-items:center" }, dep, "d\xE9placement")
+        ),
+        el("div", { class: "rangee", style: "flex-wrap:wrap;gap:6px;margin-top:6px" }, ville, dpt, km, mn, calc)
+      ));
+    }
+    const R2 = M.RELEVE;
+    remplirSelect($("#dep-mode"), R2.modes || [], String(reg.mode || "5"));
+    remplirSelect($("#dep-cv"), R2.puissances || [], String(reg.cv || "1"));
+    remplirSelect($("#dep-motif"), R2.motifs || [], String(reg.motif || "TENUE_DE_POSTE"));
+    $("#dep-cv").closest("label").hidden = String(reg.mode || "5") !== "5";
+    $("#dep-precision").value = reg.precision === "vide" ? "vide" : "intitule";
+    if (document.activeElement !== $("#dep-domicile")) $("#dep-domicile").value = reg.domicile || "";
+    if (document.activeElement !== $("#dep-dept")) $("#dep-dept").value = reg.dept || "";
+  }
+  function changerMoisDep(n) {
+    const [a, m] = moisDep(), d = new Date(a, m - 1 + n, 1);
+    majDep((o) => {
+      o.mois = M.iso(d.getFullYear(), d.getMonth() + 1, 1).slice(0, 7);
+    });
+  }
+  $("#dep-prec").addEventListener("click", () => changerMoisDep(-1));
+  $("#dep-suiv").addEventListener("click", () => changerMoisDep(1));
+  for (const [id, k] of [["dep-domicile", "domicile"], ["dep-dept", "dept"], ["dep-mode", "mode"], ["dep-cv", "cv"], ["dep-motif", "motif"], ["dep-precision", "precision"]])
+    $("#" + id).addEventListener("change", (e) => majDep((o) => {
+      o[k] = e.target.value.trim();
+    }));
+  $("#dep-declare").addEventListener("click", () => {
+    const [a, m] = moisDep(), cle = M.iso(a, m, 1).slice(0, 7);
+    majDep((o) => {
+      o.declares = o.declares || {};
+      if (o.declares[cle]) delete o.declares[cle];
+      else o.declares[cle] = M.aujourdhui();
+    });
+  });
+  $("#dep-page").addEventListener("click", () => __async(null, null, function* () {
+    const [a, m] = moisDep(), don = M.donneesReleve(lignesDep(), regDep());
+    if (!don.lignes.length) {
+      toast("Aucun jour coch\xE9 pour ce mois.");
+      return;
+    }
+    const html = M.pageReleve(don, a, m, window.RELEVE_SCRIPT || "", VERSION);
+    const ok = yield enregistrer("Relev\xE9 d\xE9placements ".concat(M.MOIS_LONG[m - 1], " ").concat(a, ".html"), new Blob([html], { type: "text/html" }));
+    if (ok) toast(don.manques.length ? "Page enregistr\xE9e. \xC0 compl\xE9ter d'abord : ".concat(don.manques.join(", "), ".") : "Page enregistr\xE9e : ".concat(don.lignes.length, " d\xE9placement").concat(don.lignes.length > 1 ? "s" : "", "."));
+  }));
   const WINANSI = /[^\x20-\x7E\xA0-\xFF€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/g;
   const pdfTxt = (t) => String(t || "").replace(/[\u202f\u00a0\u2009]/g, " ").replace(/[\u2192]/g, "->").replace(/\u2212/g, "-").replace(WINANSI, "?");
   function mettreEnPage(B, largeur) {
@@ -6893,6 +7229,10 @@ window.VERSION_APPLI = "2.25.1";
       $("#res-stats").textContent = st.total ? "".concat(a, " : ").concat(l.length, " lieu").concat(l.length > 1 ? "x" : "") + (l[0] ? " \xB7 surtout ".concat(l[0].nom, " (").concat(String(l[0].pct).replace(".", ","), " %)") : "") : "Aucun jour travaill\xE9 en ".concat(a);
     }
     if (!LECTURE) {
+      const [a, m] = moisDep(), n = lignesDep().filter((x) => x.coche).length, dec = (regDep().declares || {})[M.iso(a, m, 1).slice(0, 7)];
+      $("#res-deplacements").textContent = "".concat(M.cap(M.MOIS_LONG[m - 1]), " ").concat(a, " : ").concat(n, " d\xE9placement").concat(n > 1 ? "s" : "") + (dec ? " \xB7 d\xE9clar\xE9" : "");
+    }
+    if (!LECTURE) {
       const a = anneeImpots();
       const ri = recapImpots(a), ki = kmImpots(ri);
       $("#res-impots").textContent = "".concat(ri.travailles, " jours travaill\xE9s en ").concat(a) + (ki.total ? " \xB7 ".concat(fmtKm(ki.total), " km") : "");
@@ -6921,7 +7261,7 @@ window.VERSION_APPLI = "2.25.1";
     const rp = PARTAGE_POSSIBLE ? partageLus || lirePartage() || {} : {};
     const nomSv = rp.service === "kdrive" ? "le kDrive" : rp.service === "autre" ? "le serveur WebDAV" : "le NAS";
     $("#res-partage").textContent = LECTURE ? rp.actif ? "Re\xE7u par " + nomSv + " \xB7 " + (rp.etat || "en attente") : "\xC0 r\xE9gler pour recevoir le planning" : rp.actif ? "Envoy\xE9 sur " + nomSv + " apr\xE8s chaque changement" : "D\xE9sactiv\xE9 (pour la version lecture)";
-    for (const id of ["codes", "sauvegarde", "danger", "impots", "stats"]) $("#menu-" + id).hidden = LECTURE;
+    for (const id of ["codes", "sauvegarde", "danger", "impots", "stats", "deplacements"]) $("#menu-" + id).hidden = LECTURE;
     if (LECTURE) {
       $("#menu-mail").hidden = $("#menu-confirmation").hidden = true;
     }
@@ -7165,7 +7505,7 @@ window.VERSION_APPLI = "2.25.1";
     return __async(this, null, function* () {
       if (ANDROID) {
         const id = "e" + Date.now() + Math.random().toString(36).slice(2, 6);
-        const types = { pdf: "application/pdf", json: "application/json", csv: "text/csv", ics: "text/calendar", jpg: "image/jpeg", zip: "application/zip" };
+        const types = { pdf: "application/pdf", json: "application/json", csv: "text/csv", ics: "text/calendar", jpg: "image/jpeg", zip: "application/zip", html: "text/html" };
         const mime = types[(nom.split(".").pop() || "").toLowerCase()] || "text/plain";
         const b64 = yield enBase64(data);
         return new Promise((ok) => {
@@ -7583,6 +7923,7 @@ window.VERSION_APPLI = "2.25.1";
           E.dii = reg.dii && typeof reg.dii === "object" ? reg.dii : null;
           E.impots = reg.impots && typeof reg.impots === "object" ? reg.impots : null;
           E.stats = reg.stats && typeof reg.stats === "object" ? reg.stats : null;
+          E.dep = reg.dep && typeof reg.dep === "object" ? reg.dep : null;
           if (reg.codesTxt) E.codesTxt = reg.codesTxt;
           if (reg.theme && R.THEMES[reg.theme]) E.theme = reg.theme;
           E.derniereCopie = reg.derniereCopie || null;

@@ -177,7 +177,7 @@ jobs:
           --name PlanningPDF --icon icone.ico
           --collect-all pdfplumber --collect-all pypdfium2 --collect-all pypdfium2_raw
           --collect-data pdfminer --collect-all sv_ttk
-          --add-data "regles.json;."
+          --add-data "regles.json;." --add-data "releve_deplacements.js;."
           --add-data "version_build.json;."
           --add-data "VERSION;."
           planning_pdf.py
@@ -194,7 +194,7 @@ jobs:
           --name PlanningPDF-mail --icon icone.ico
           --collect-all pdfplumber --collect-all pypdfium2 --collect-all pypdfium2_raw
           --collect-data pdfminer --collect-all sv_ttk
-          --add-data "regles.json;."
+          --add-data "regles.json;." --add-data "releve_deplacements.js;."
           --add-data "version_build.json;."
           --add-data "VERSION;."
           planning_pdf.py

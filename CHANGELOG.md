@@ -7,6 +7,15 @@ Numéro de version : **MAJEUR.MINEUR.CORRECTIF**
 
 Chaque version existe pour le téléphone (`PlanningCommandes.apk` manuelle, `PlanningCommandes-mail.apk`, et depuis 2.9.0 `PlanningCommandes-lecture.apk` pour un proche) et pour Windows (`PlanningPDF.exe` manuelle, `PlanningPDF-mail.exe`). Le « numéro de fabrication » (N) est celui de GitHub ; chaque fabrication est gardée sur la page Releases (« Version X.Y.Z (fabrication N) »).
 
+## 2.26.0 — 31 décembre 2026
+
+**Relevé de déplacements (PC et téléphone)** : PC, menu **Déplacements › Relevé du mois…** ; téléphone, Réglages › **Relevé de déplacements**.
+- Les jours du mois viennent des commandes : on coche les lieux qui sont des déplacements (tous leurs jours sont cochés), puis on coche ou décoche un jour à part.
+- Pour chaque lieu : ville, département, distance et temps de trajet depuis le domicile, avec « Calculer » (cartographie IGN).
+- Heures déclarées : départ = prise de service moins le trajet, retour = fin de service plus le trajet ; une nuit qui finit le mois suivant coche « en cours en fin de mois ».
+- **Préparer la page du site (HTML)** : une page du mois avec un **favori** à glisser dans la barre du navigateur. Sur le site des relevés, chaque clic sur le favori ouvre « Nouveau déplacement » et remplit la fiche suivante (les déplacements déjà saisis sont sautés) ; option « Enregistrer tout seul ». Le favori ne valide et n'envoie **jamais** le relevé.
+- Suivi : « Marquer le mois comme déclaré ».
+
 ## 2.25.1 — 29 décembre 2026
 
 **Confidentialité** : les deux derniers exemples de codes encore tirés d'un vrai planning (dans un message du téléphone, un commentaire du programme PC et ce journal) sont remplacés par les codes fictifs (VAL002, S-VAL). Rien d'autre ne change.
