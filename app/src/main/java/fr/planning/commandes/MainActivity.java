@@ -47,6 +47,7 @@ public class MainActivity extends Activity {
     private static final int REQ_FICHIERS = 1;
     private static final int REQ_ENREGISTRER = 2;
     private static final int REQ_CONTACT = 4;
+    private static final int REQ_SONNERIE = 6;
     private int contactPour = 1;              // champ « Expéditeur 1 », « 2 » ou « 3 » à remplir avec le contact choisi
     private static final String ADRESSE = "https://appassets.androidplatform.net/assets/index.html";
 
@@ -176,6 +177,22 @@ public class MainActivity extends Activity {
                 r.put("numero", contactPour);
                 r.put("adresse", adr);
                 appelerPage("__contactChoisi", r.toString());
+            } catch (org.json.JSONException e) {
+                // impossible
+            }
+        } else if (requete == REQ_SONNERIE) {
+            try {
+                JSONObject r = new JSONObject();
+                Uri u = resultat == RESULT_OK && donnees != null ? donnees.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI) : null;
+                r.put("choisi", resultat == RESULT_OK);
+                r.put("uri", u == null ? "" : u.toString());
+                String nom = "";
+                if (u != null) {
+                    android.media.Ringtone rt = android.media.RingtoneManager.getRingtone(this, u);
+                    if (rt != null) nom = rt.getTitle(this);
+                }
+                r.put("nom", nom == null ? "" : nom);
+                appelerPage("__sonnerieChoisie", r.toString());
             } catch (org.json.JSONException e) {
                 // impossible
             }
@@ -1040,6 +1057,75 @@ public class MainActivity extends Activity {
         }
 
         /** Jours à afficher dans les widgets : JSON {du, jours} préparé par la page. */
+        // ---- réveils avant les services du matin (ReveilsPlanning) ----
+
+        /** Remplace les réveils programmés par la liste calculée par la page ; renvoie l'état (JSON). */
+        @JavascriptInterface
+        public String reveilsProgrammer(final String json) {
+            if (json == null || json.length() > 200000) return "{}";
+            return ReveilsPlanning.programmer(MainActivity.this, json).toString();
+        }
+
+        @JavascriptInterface
+        public String reveilsEtat() {
+            return ReveilsPlanning.etat(MainActivity.this, null).toString();
+        }
+
+        @JavascriptInterface
+        public String reveilEssai(final int secondes) {
+            return ReveilsPlanning.essayer(MainActivity.this, secondes).toString();
+        }
+
+        /** Sélecteur de sonnerie d'Android (alarmes) → window.__sonnerieChoisie({choisi, uri, nom}). */
+        @JavascriptInterface
+        public void reveilChoisirSonnerie(final String actuelle) {
+            runOnUiThread(() -> {
+                Intent i = new Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER);
+                i.putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TYPE, android.media.RingtoneManager.TYPE_ALARM);
+                i.putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TITLE, "Sonnerie des réveils");
+                i.putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true);
+                i.putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false);
+                i.putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,
+                        actuelle == null || actuelle.isEmpty() ? android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM) : Uri.parse(actuelle));
+                try {
+                    startActivityForResult(i, REQ_SONNERIE);
+                } catch (Exception e) {
+                    appelerPage("__sonnerieChoisie", "{\"choisi\":false,\"uri\":\"\",\"nom\":\"\"}");
+                }
+            });
+        }
+
+        /** Ouvre le réglage d'Android qui manque : "notifications", "exact" (alarmes exactes) ou "plein" (écran plein). */
+        @JavascriptInterface
+        public void reveilAutoriser(final String quoi) {
+            runOnUiThread(() -> {
+                Intent i = null;
+                if ("notifications".equals(quoi)) {
+                    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                            != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIFICATIONS);
+                        return;
+                    }
+                    if (Build.VERSION.SDK_INT >= 26) i = new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
+                } else if ("exact".equals(quoi) && Build.VERSION.SDK_INT >= 31) {
+                    i = new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getPackageName()));
+                } else if ("plein".equals(quoi) && Build.VERSION.SDK_INT >= 34) {
+                    i = new Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + getPackageName()));
+                }
+                if (i == null) i = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()));
+                try {
+                    startActivity(i);
+                } catch (Exception e) {
+                    try {
+                        startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+                    } catch (Exception ignore) {
+                        // rien
+                    }
+                }
+            });
+        }
+
         @JavascriptInterface
         public void majWidget(final String json) {
             if (json == null || json.length() > 500000) return;

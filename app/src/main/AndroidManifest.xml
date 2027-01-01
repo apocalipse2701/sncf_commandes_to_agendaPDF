@@ -9,6 +9,12 @@
          (depuis Android 10, aucune autorisation n'est nécessaire) -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- réveils avant les services du matin : alarmes exactes, notification d'alarme, écran plein même verrouillé -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- (version « mail » : notifications et relevé des commandes ajoutés par src/mail/AndroidManifest.xml) -->
 
     <application
@@ -39,6 +45,20 @@
                 <data android:mimeType="application/pdf" />
             </intent-filter>
         </activity>
+
+        <!-- réveils avant les services du matin (ReveilsPlanning : sonner, arrêter, répéter) -->
+        <receiver
+            android:name=".ReveilsPlanning"
+            android:exported="false" />
+        <activity
+            android:name=".ActiviteReveil"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:taskAffinity=".reveil"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
 
         <!-- Widget « Planning de la semaine » -->
         <receiver

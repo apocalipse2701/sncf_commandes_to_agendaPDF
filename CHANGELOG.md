@@ -7,6 +7,16 @@ Numéro de version : **MAJEUR.MINEUR.CORRECTIF**
 
 Chaque version existe pour le téléphone (`PlanningCommandes.apk` manuelle, `PlanningCommandes-mail.apk`, et depuis 2.9.0 `PlanningCommandes-lecture.apk` pour un proche) et pour Windows (`PlanningPDF.exe` manuelle, `PlanningPDF-mail.exe`). Le « numéro de fabrication » (N) est celui de GitHub ; chaque fabrication est gardée sur la page Releases (« Version X.Y.Z (fabrication N) »).
 
+## 2.30.0 — 1er janvier 2027
+
+**Réveils avant les services du matin (appli Android)** (demande de l'utilisateur) : Réglages › **Réveils du matin**.
+- Le téléphone sonne avant chaque service du matin, même verrouillé et sans ouvrir l'application : par défaut **3 réveils à 5 minutes d'intervalle**, le premier **60 minutes avant le départ** du trajet écrit sur la commande (AUTO, TC), sinon avant la prise de service.
+- Réglable : créneau des services du matin (prise de service de 03:00 à 08:00 par défaut), minutes avant, départ ou prise de service, nombre de réveils (1 à 5), intervalle (2 à 15 min), sonnerie (sonneries d'alarme du téléphone), vibreur, durée de « Répéter ».
+- Liste des réveils des 14 prochains jours : un jour peut être décoché (congé, covoiturage…). Repos, congés et jours de grève ne sonnent jamais ; une nouvelle commande ou un contrairement met les réveils à jour tout seul.
+- Écran du réveil par-dessus l'écran verrouillé : **Arrêter** / **Répéter**. Bouton **Essayer** (sonne dans 10 s). Les réveils sont reprogrammés après un redémarrage du téléphone.
+- L'état est affiché (prochain réveil) avec un bouton pour chaque autorisation Android manquante (notifications, alarmes exactes, écran plein).
+- Android seulement : le PC et la page web ne peuvent pas faire sonner le téléphone.
+
 ## 2.29.1 — 31 décembre 2026
 
 **Relevé de déplacements sans kilomètres (PC et téléphone)** (demande de l'utilisateur : le cumul des km n'est pas utile) : plus de km ni de type de véhicule envoyés au site, plus de « km de … » à compléter, plus de colonne ni de champ km pour les lieux. « Calculer » devient « Trouver » : il cherche seulement le département du lieu (et le temps de trajet, utile si la commande n'en donne pas).

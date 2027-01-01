@@ -14,5 +14,6 @@ public class WidgetReveil extends BroadcastReceiver {
     @Override
     public void onReceive(Context contexte, Intent intention) {
         WidgetBase.nouveauJour(contexte);
+        ReveilsPlanning.reprogrammer(contexte);           // les alarmes sont effacées au redémarrage
     }
 }
