@@ -7,6 +7,13 @@ Numéro de version : **MAJEUR.MINEUR.CORRECTIF**
 
 Chaque version existe pour le téléphone (`PlanningCommandes.apk` manuelle, `PlanningCommandes-mail.apk`, et depuis 2.9.0 `PlanningCommandes-lecture.apk` pour un proche) et pour Windows (`PlanningPDF.exe` manuelle, `PlanningPDF-mail.exe`). Le « numéro de fabrication » (N) est celui de GitHub ; chaque fabrication est gardée sur la page Releases (« Version X.Y.Z (fabrication N) »).
 
+## 2.31.0 — 1er janvier 2027
+
+**Réveils du matin (appli Android)** (demande de l'utilisateur) :
+- **Intensité de la sonnerie** au choix dans Réglages › Réveils du matin : volume d'alarme du téléphone, très douce (20 %), douce (40 %), moyenne (60 %), forte (80 %) ou maximale (100 %). Le volume des alarmes est réglé pendant le réveil puis remis comme avant. Le bouton « Essayer » utilise l'intensité choisie.
+- **Réveil de secours** : si aucun réveil du jour n'a été arrêté, un dernier réveil sonne 3, 5 ou 10 minutes après le dernier (5 par défaut), au volume maximal avec le vibreur. « Répéter » ne compte pas comme arrêté. Il peut être désactivé. Il apparaît dans la liste des prochains réveils.
+- La sonnerie est maintenant jouée par l'application elle-même (service au premier plan) ; si Android le refuse, l'ancienne méthode (son de la notification) prend le relais.
+
 ## 2.30.0 — 1er janvier 2027
 
 **Réveils avant les services du matin (appli Android)** (demande de l'utilisateur) : Réglages › **Réveils du matin**.

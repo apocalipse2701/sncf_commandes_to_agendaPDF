@@ -22,8 +22,11 @@ import org.json.JSONObject;
  * La page calcule la liste des réveils (app.js : reveilsAVenir) et l'envoie par la passerelle (reveilsProgrammer) :
  * {liste: [{t: heure en ms, l: libellé, j: jour}], sonnerie: uri (vide = sonnerie d'alarme du téléphone),
  *  vibreur: bool, repeter: minutes}. Chaque réveil est une alarme exacte (AlarmManager.setAlarmClock, visible dans la
- * barre d'état) ; quand elle sonne : notification d'alarme insistante (le son tourne en boucle jusqu'à Arrêter) qui
- * ouvre l'écran ActiviteReveil (Arrêter / Répéter). Tout est reprogrammé après un redémarrage (WidgetReveil).
+ * barre d'état) ; quand elle sonne : service SonnerieReveil (son en boucle à l'intensité choisie, vibreur) et
+ * notification d'alarme qui ouvre l'écran ActiviteReveil (Arrêter / Répéter). Si Android refuse le service : notification
+ * sonore insistante (ancienne méthode, volume du téléphone). Tout est reprogrammé après un redémarrage (WidgetReveil).
+ * 2.31.0 : intensité (config « intensite ») et réveil de secours (élément x: 1 de la liste) : il ne sonne que si aucun
+ * réveil de son jour (j) n'a été arrêté par « Arrêter » (pref « arrete_jour ») ; « Répéter » ne compte pas.
  */
 public class ReveilsPlanning extends BroadcastReceiver {
 
@@ -32,6 +35,8 @@ public class ReveilsPlanning extends BroadcastReceiver {
     static final String ACTION_ARRETER = "fr.planning.commandes.REVEIL_ARRETER";
     static final String ACTION_REPETER = "fr.planning.commandes.REVEIL_REPETER";
     static final String EXTRA_LIBELLE = "libelle";
+    static final String EXTRA_JOUR = "jour";
+    static final String EXTRA_SECOURS = "secours";
     static final int NOTIF = 7001;
     private static final int MAX = 60;                 // réveils programmés au plus (14 jours × quelques réveils)
     private static final int CODE_BASE = 7100;         // codes des PendingIntent : CODE_BASE + rang
@@ -75,7 +80,7 @@ public class ReveilsPlanning extends BroadcastReceiver {
                 long t = r.optLong("t");
                 if (t <= maintenant + 5000) continue;
                 try {
-                    alarme(c, am, CODE_BASE + n, t, r.optString("l", "Réveil"));
+                    alarme(c, am, CODE_BASE + n, t, r.optString("l", "Réveil"), r.optString("j", ""), r.optInt("x", 0) == 1);
                     n++;
                     if (prochain == 0 || t < prochain) prochain = t;
                 } catch (SecurityException e) {
@@ -91,8 +96,9 @@ public class ReveilsPlanning extends BroadcastReceiver {
         return e;
     }
 
-    private static void alarme(Context c, AlarmManager am, int code, long t, String libelle) {
-        Intent i = new Intent(c, ReveilsPlanning.class).setAction(ACTION_SONNER).putExtra(EXTRA_LIBELLE, libelle);
+    private static void alarme(Context c, AlarmManager am, int code, long t, String libelle, String jour, boolean secours) {
+        Intent i = new Intent(c, ReveilsPlanning.class).setAction(ACTION_SONNER).putExtra(EXTRA_LIBELLE, libelle)
+                .putExtra(EXTRA_JOUR, jour).putExtra(EXTRA_SECOURS, secours);
         PendingIntent pi = PendingIntent.getBroadcast(c, code, i, drapeaux());
         PendingIntent voir = PendingIntent.getActivity(c, code, new Intent(c, MainActivity.class)
                 .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP), drapeaux());
@@ -116,7 +122,7 @@ public class ReveilsPlanning extends BroadcastReceiver {
     static JSONObject essayer(Context c, int secondes) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         try {
-            alarme(c, am, CODE_ESSAI, System.currentTimeMillis() + Math.max(3, secondes) * 1000L, "Essai du réveil");
+            alarme(c, am, CODE_ESSAI, System.currentTimeMillis() + Math.max(3, secondes) * 1000L, "Essai du réveil", "essai", false);
             return etat(c, null);
         } catch (SecurityException e) {
             return etat(c, "alarmes exactes refusées");
@@ -151,12 +157,17 @@ public class ReveilsPlanning extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent i) {
         String a = i.getAction();
-        if (ACTION_SONNER.equals(a)) sonner(c, i.getStringExtra(EXTRA_LIBELLE));
-        else if (ACTION_ARRETER.equals(a)) arreter(c);
+        if (ACTION_SONNER.equals(a)) {
+            String jour = i.getStringExtra(EXTRA_JOUR);
+            boolean secours = i.getBooleanExtra(EXTRA_SECOURS, false);
+            if (secours && jour != null && jour.equals(c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("arrete_jour", null)))
+                return;   // un réveil de ce jour a été arrêté : pas de secours
+            sonner(c, i.getStringExtra(EXTRA_LIBELLE), jour, secours);
+        } else if (ACTION_ARRETER.equals(a)) arreter(c);
         else if (ACTION_REPETER.equals(a)) repeter(c, i.getStringExtra(EXTRA_LIBELLE));
     }
 
-    private static JSONObject config(Context c) {
+    static JSONObject config(Context c) {
         try {
             return new JSONObject(c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("config", "{}"));
         } catch (Exception e) {
@@ -164,28 +175,37 @@ public class ReveilsPlanning extends BroadcastReceiver {
         }
     }
 
-    /** Notification d'alarme : son en boucle (FLAG_INSISTENT), écran plein si le téléphone est verrouillé. */
+    static void sonner(Context c, String libelle, String jour, boolean secours) {
+        if (!SonnerieReveil.demarrer(c, libelle, jour, secours)) notifierAvecSon(c, libelle, secours);
+    }
+
+    /** Notification d'alarme. avecSon = ancienne méthode (son de la notification, FLAG_INSISTENT) ; sinon canal muet :
+     *  le son vient de SonnerieReveil. Écran plein (ActiviteReveil) si le téléphone est verrouillé. */
     @SuppressWarnings("deprecation")
-    static void sonner(Context c, String libelle) {
+    static Notification notification(Context c, String libelle, boolean secours, boolean avecSon) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm == null) return;
         JSONObject cfg = config(c);
         String s = cfg.optString("sonnerie", "");
-        boolean vib = cfg.optBoolean("vibreur", true);
+        boolean vib = cfg.optBoolean("vibreur", true) || secours;
         Uri son = s.isEmpty() ? RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) : Uri.parse(s);
         if (son == null) son = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
         long[] motif = {0, 800, 600, 800, 600};
-        String canal = "reveil_" + Integer.toHexString((s + vib).hashCode());
-        if (Build.VERSION.SDK_INT >= 26) {
+        String canal = avecSon ? "reveil_" + Integer.toHexString((s + vib).hashCode()) : "reveils_muet";
+        if (Build.VERSION.SDK_INT >= 26 && nm != null) {
             for (NotificationChannel ancien : nm.getNotificationChannels())
                 if (ancien.getId().startsWith("reveil_") && !ancien.getId().equals(canal)) nm.deleteNotificationChannel(ancien.getId());
             if (nm.getNotificationChannel(canal) == null) {
-                NotificationChannel ch = new NotificationChannel(canal, "Réveils", NotificationManager.IMPORTANCE_HIGH);
+                NotificationChannel ch = new NotificationChannel(canal, avecSon ? "Réveils (secours)" : "Réveils", NotificationManager.IMPORTANCE_HIGH);
                 ch.setDescription("Réveils avant les services du matin");
-                ch.setSound(son, new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
-                ch.enableVibration(vib);
-                if (vib) ch.setVibrationPattern(motif);
+                if (avecSon) {
+                    ch.setSound(son, new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+                    ch.enableVibration(vib);
+                    if (vib) ch.setVibrationPattern(motif);
+                } else {
+                    ch.setSound(null, null);
+                    ch.enableVibration(false);
+                }
                 ch.setBypassDnd(true);
                 ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
                 nm.createNotificationChannel(ch);
@@ -202,7 +222,7 @@ public class ReveilsPlanning extends BroadcastReceiver {
         int rm = Math.max(1, cfg.optInt("repeter", 5));
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, canal) : new Notification.Builder(c);
         b.setSmallIcon(R.mipmap.ic_launcher)
-                .setContentTitle("Réveil")
+                .setContentTitle(secours ? "Réveil de secours" : "Réveil")
                 .setContentText(texte)
                 .setCategory(Notification.CATEGORY_ALARM)
                 .setOngoing(true)
@@ -212,31 +232,52 @@ public class ReveilsPlanning extends BroadcastReceiver {
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .addAction(0, "Arrêter", stop)
                 .addAction(0, "Répéter (" + rm + " min)", rep);
-        if (Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter(10 * 60 * 1000L);
-        else {
-            b.setPriority(Notification.PRIORITY_MAX).setSound(son, android.media.AudioManager.STREAM_ALARM);
-            if (vib) b.setVibrate(motif);
+        if (Build.VERSION.SDK_INT >= 26) {
+            if (avecSon) b.setTimeoutAfter(10 * 60 * 1000L);
+        } else {
+            b.setPriority(Notification.PRIORITY_MAX);
+            if (avecSon) {
+                b.setSound(son, android.media.AudioManager.STREAM_ALARM);
+                if (vib) b.setVibrate(motif);
+            }
         }
         Notification n = b.build();
-        n.flags |= Notification.FLAG_INSISTENT;
+        if (avecSon) n.flags |= Notification.FLAG_INSISTENT;
+        return n;
+    }
+
+    /** Ancienne méthode, si le service de sonnerie est refusé : son de la notification au volume du téléphone. */
+    static void notifierAvecSon(Context c, String libelle, boolean secours) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
         try {
-            nm.notify(NOTIF, n);
+            nm.notify(NOTIF, notification(c, libelle, secours, true));
         } catch (SecurityException e) {
-            // notifications refusées : rien à faire ici, l'état est montré dans les réglages
+            // notifications refusées : l'état est montré dans les réglages
         }
     }
 
+    /** « Arrêter » : coupe la sonnerie et retient le jour (le réveil de secours de ce jour ne sonnera pas). */
     static void arreter(Context c) {
+        SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String j = p.getString("en_cours_jour", "");
+        if (!j.isEmpty()) p.edit().putString("arrete_jour", j).apply();
+        couper(c);
+    }
+
+    private static void couper(Context c) {
+        c.stopService(new Intent(c, SonnerieReveil.class));
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) nm.cancel(NOTIF);
     }
 
     static void repeter(Context c, String libelle) {
-        arreter(c);
+        String j = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("en_cours_jour", "");
+        couper(c);
         int m = Math.max(1, config(c).optInt("repeter", 5));
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         try {
-            alarme(c, am, CODE_REPETER, System.currentTimeMillis() + m * 60000L, libelle == null ? "Réveil" : libelle);
+            alarme(c, am, CODE_REPETER, System.currentTimeMillis() + m * 60000L, libelle == null ? "Réveil" : libelle, j, false);
         } catch (SecurityException e) {
             // alarmes exactes refusées
         }

@@ -19,7 +19,7 @@ import java.util.Locale;
 
 /**
  * Écran du réveil (ouvert par la notification d'alarme, même téléphone verrouillé) : heure, libellé,
- * « Arrêter » et « Répéter ». Le son vient de la notification (ReveilsPlanning.sonner).
+ * « Arrêter » et « Répéter ». Le son vient de SonnerieReveil (ou de la notification si le service est refusé).
  */
 public class ActiviteReveil extends Activity {
 
